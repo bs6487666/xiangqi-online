@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>中國象棋 · 線上對戰（繁體中文＋西洋棋計時）</title>
+<title>中國象棋 · 線上對戰（含揭棋趣味模式）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
@@ -578,6 +578,18 @@ footer a:hover { text-decoration: underline; }
   50% { opacity: 0.45; }
 }
 
+/* ---------- 揭棋規則小卡 ---------- */
+#jieqiTip {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--gold-soft);
+  background: rgba(217, 164, 65, 0.08);
+  border: 1px solid rgba(217, 164, 65, 0.28);
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-top: 10px;
+}
+
 </style>
 </head>
 <body>
@@ -587,7 +599,7 @@ footer a:hover { text-decoration: underline; }
     <div class="seal">帥</div>
     <div class="titles">
       <h1>中國象棋 · 線上對戰</h1>
-      <p>XIANGQI ONLINE · 繁體中文 × 西洋棋倒數加秒制</p>
+      <p>XIANGQI ONLINE · 標準象棋 × 揭棋趣味模式 × 西洋棋計時</p>
     </div>
   </header>
 
@@ -610,6 +622,14 @@ footer a:hover { text-decoration: underline; }
       <div class="card">
         <h2>對局設定</h2>
         <div class="row">
+          <label>玩法</label>
+          <div class="seg" id="variantSel">
+            <button data-value="standard" class="active">標準象棋</button>
+            <button data-value="jieqi">揭棋（趣味）</button>
+          </div>
+        </div>
+
+        <div class="row">
           <label>模式</label>
           <div class="seg" id="modeSel">
             <button data-value="online" class="active">線上對戰</button>
@@ -627,6 +647,10 @@ footer a:hover { text-decoration: underline; }
             <button data-value="10+5" class="active">10+5</button>
             <button data-value="15+10">15+10</button>
           </div>
+        </div>
+
+        <div id="jieqiTip" style="display:none">
+          <b>揭棋規則：</b>除帥／將外其餘 30 子隨機暗放。暗子依「所在初始位置」走法移動，落子即翻開！翻開後的<b>仕／士可出九宮</b>、<b>相／象可過河</b>。
         </div>
 
         <!-- 線上房間面板 -->
@@ -699,7 +723,7 @@ footer a:hover { text-decoration: underline; }
   </div>
 
   <footer>
-    基於 j32ryc/xiangqi（MIT）改寫 · 繁體中文與西洋棋計時版
+    基於 j32ryc/xiangqi（MIT）改寫 · 繁體中文 × 揭棋 × 西洋棋計時版
   </footer>
 </div>
 
@@ -785,13 +809,45 @@ footer a:hover { text-decoration: underline; }
   var ADVISOR_STEP = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   var ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
-  /** 生成某一方的全部伪合法走法（未过滤送将） */
-  function genMoves(board, side, out) {
+  /** 揭棋輔助：暗子依所在初始位置的原兵種走法，明子依真實兵種 */
+  function effectiveType(board, hidden, s) {
+    if (hidden && hidden[s]) return typeOf(START[s]);
+    return typeOf(board[s]);
+  }
+
+  /** 生成揭棋開局：帥/將明子固定原位，其餘雙方各 15 枚暗子隨機洗牌 */
+  function createJieqiStart() {
+    var board = Int8Array.from(START);
+    var hidden = new Uint8Array(90);
+    [RED, BLACK].forEach(function (side) {
+      var slots = [], pieces = [];
+      for (var i = 0; i < 90; i++) {
+        if (board[i] !== EMPTY && sideOf(board[i]) === side && typeOf(board[i]) !== KING) {
+          slots.push(i);
+          pieces.push(board[i]);
+        }
+      }
+      for (var k = pieces.length - 1; k > 0; k--) {
+        var j = Math.floor(Math.random() * (k + 1));
+        var tmp = pieces[k]; pieces[k] = pieces[j]; pieces[j] = tmp;
+      }
+      for (var m = 0; m < slots.length; m++) {
+        board[slots[m]] = pieces[m];
+        hidden[slots[m]] = 1;
+      }
+    });
+    return { board: board, hidden: hidden };
+  }
+
+  /** 生成某一方的全部偽合法走法（支援標準象棋與揭棋） */
+  function genMoves(board, side, out, hidden, isJieqi) {
     out.length = 0;
     for (var from = 0; from < 90; from++) {
       var p = board[from];
       if (p === EMPTY || sideOf(p) !== side) continue;
-      var t = typeOf(p), r = row(from), c = col(from), i, d, nr, nc, to, tp;
+      var isHid = !!(hidden && hidden[from]);
+      var t = isHid ? typeOf(START[from]) : typeOf(p);
+      var r = row(from), c = col(from), i, d, nr, nc, to, tp;
 
       if (t === ROOK || t === CANNON) {
         for (d = 0; d < 4; d++) {
@@ -826,7 +882,7 @@ footer a:hover { text-decoration: underline; }
       } else if (t === ELEPHANT) {
         for (i = 0; i < 4; i++) {
           nr = r + ELEPHANT_STEP[i][0]; nc = c + ELEPHANT_STEP[i][1];
-          if (!onBoard(nr, nc) || !ownHalf(nr, side)) continue; // 象不过河
+          if (!onBoard(nr, nc) || ((!isJieqi || isHid) && !ownHalf(nr, side))) continue; // 標準象棋或暗子象不過河；揭棋明子象可過河
           if (board[sq(r + ELEPHANT_STEP[i][0] / 2, c + ELEPHANT_STEP[i][1] / 2)] !== EMPTY) continue; // 塞象眼
           to = sq(nr, nc);
           if (board[to] === EMPTY || sideOf(board[to]) !== side) out.push(mkMove(from, to));
@@ -834,7 +890,7 @@ footer a:hover { text-decoration: underline; }
       } else if (t === ADVISOR) {
         for (i = 0; i < 4; i++) {
           nr = r + ADVISOR_STEP[i][0]; nc = c + ADVISOR_STEP[i][1];
-          if (!onBoard(nr, nc) || !inPalace(nr, nc, side)) continue;
+          if (!onBoard(nr, nc) || ((!isJieqi || isHid) && !inPalace(nr, nc, side))) continue;
           to = sq(nr, nc);
           if (board[to] === EMPTY || sideOf(board[to]) !== side) out.push(mkMove(from, to));
         }
@@ -871,20 +927,21 @@ footer a:hover { text-decoration: underline; }
     return -1;
   }
 
-  /** side 方的将/帅是否被攻击（含「白脸将」） */
-  function inCheck(board, side) {
+  /** side 方的將/帥是否被攻擊（含「白臉將」與揭棋出宮士/過河象） */
+  function inCheck(board, side, hidden, isJieqi) {
     var k = findKing(board, side);
     if (k < 0) return true;
-    var kr = row(k), kc = col(k), d, nr, nc, p, t;
+    var kr = row(k), kc = col(k), d, nr, nc, s, p, t;
 
-    // 车 / 炮 / 对面将
+    // 車 / 炮 / 對面將
     for (d = 0; d < 4; d++) {
       nr = kr + ORTHO[d][0]; nc = kc + ORTHO[d][1];
       var found = 0;
       while (onBoard(nr, nc)) {
-        p = board[sq(nr, nc)];
+        s = sq(nr, nc);
+        p = board[s];
         if (p !== EMPTY) {
-          t = typeOf(p);
+          t = effectiveType(board, hidden, s);
           var enemy = sideOf(p) !== side;
           if (found === 0) {
             if (enemy && (t === ROOK || (t === KING && ORTHO[d][1] === 0))) return true;
@@ -898,42 +955,68 @@ footer a:hover { text-decoration: underline; }
       }
     }
 
-    // 马（需判断是否被蹩腿）
+    // 馬（需判斷是否被蹩腿）
     for (d = 0; d < 8; d++) {
       nr = kr + HORSE_STEP[d][0]; nc = kc + HORSE_STEP[d][1];
       if (!onBoard(nr, nc)) continue;
-      p = board[sq(nr, nc)];
-      if (p === EMPTY || sideOf(p) === side || typeOf(p) !== HORSE) continue;
+      s = sq(nr, nc);
+      p = board[s];
+      if (p === EMPTY || sideOf(p) === side || effectiveType(board, hidden, s) !== HORSE) continue;
       var lr = Math.abs(kr - nr) === 2 ? nr + (kr > nr ? 1 : -1) : nr;
       var lc = Math.abs(kc - nc) === 2 ? nc + (kc > nc ? 1 : -1) : nc;
       if (board[sq(lr, lc)] === EMPTY) return true;
     }
 
     // 兵 / 卒
-    var pf = side === RED ? -1 : 1; // 敌兵从该方向逼近我方将
+    var pf = side === RED ? -1 : 1;
     if (onBoard(kr + pf, kc)) {
-      p = board[sq(kr + pf, kc)];
-      if (p !== EMPTY && sideOf(p) !== side && typeOf(p) === PAWN) return true;
+      s = sq(kr + pf, kc);
+      p = board[s];
+      if (p !== EMPTY && sideOf(p) !== side && effectiveType(board, hidden, s) === PAWN) return true;
     }
     for (d = -1; d <= 1; d += 2) {
       if (!onBoard(kr, kc + d)) continue;
-      p = board[sq(kr, kc + d)];
-      if (p !== EMPTY && sideOf(p) !== side && typeOf(p) === PAWN && crossedRiver(kr, -side)) return true;
+      s = sq(kr, kc + d);
+      p = board[s];
+      if (p !== EMPTY && sideOf(p) !== side && effectiveType(board, hidden, s) === PAWN && crossedRiver(kr, -side)) return true;
+    }
+
+    // 揭棋特有：敵方明子仕/士可出九宮斜將、明子相/象可過河飛田將
+    if (isJieqi) {
+      for (d = 0; d < 4; d++) {
+        nr = kr + ADVISOR_STEP[d][0]; nc = kc + ADVISOR_STEP[d][1];
+        if (onBoard(nr, nc)) {
+          s = sq(nr, nc);
+          p = board[s];
+          if (p !== EMPTY && sideOf(p) !== side && (!hidden || !hidden[s]) && typeOf(p) === ADVISOR) return true;
+        }
+        nr = kr + ELEPHANT_STEP[d][0]; nc = kc + ELEPHANT_STEP[d][1];
+        if (onBoard(nr, nc)) {
+          s = sq(nr, nc);
+          p = board[s];
+          if (p !== EMPTY && sideOf(p) !== side && (!hidden || !hidden[s]) && typeOf(p) === ELEPHANT) {
+            if (board[sq(kr + ELEPHANT_STEP[d][0] / 2, kc + ELEPHANT_STEP[d][1] / 2)] === EMPTY) return true;
+          }
+        }
+      }
     }
     return false;
   }
 
-  /** 过滤掉会导致自己被将的走法 */
-  function legalMoves(board, side) {
+  /** 過濾掉會導致自己被將的走法（支援揭棋） */
+  function legalMoves(board, side, hidden, isJieqi) {
     var pseudo = [];
-    genMoves(board, side, pseudo);
+    genMoves(board, side, pseudo, hidden, isJieqi);
     var res = [];
     for (var i = 0; i < pseudo.length; i++) {
       var m = pseudo[i], f = moveFrom(m), t = moveTo(m);
       var cap = board[t];
+      var hf = hidden ? hidden[f] : 0, ht = hidden ? hidden[t] : 0;
       board[t] = board[f]; board[f] = EMPTY;
-      if (!inCheck(board, side)) res.push(m);
+      if (hidden) { hidden[t] = 0; hidden[f] = 0; }
+      if (!inCheck(board, side, hidden, isJieqi)) res.push(m);
       board[f] = board[t]; board[t] = cap;
+      if (hidden) { hidden[f] = hf; hidden[t] = ht; }
     }
     return res;
   }
@@ -984,7 +1067,7 @@ footer a:hover { text-decoration: underline; }
     EMPTY: EMPTY, KING: KING, ADVISOR: ADVISOR, ELEPHANT: ELEPHANT,
     HORSE: HORSE, ROOK: ROOK, CANNON: CANNON, PAWN: PAWN,
     RED: RED, BLACK: BLACK,
-    START: START, GLYPH: GLYPH,
+    START: START, GLYPH: GLYPH, createJieqiStart: createJieqiStart, effectiveType: effectiveType,
     row: row, col: col, sq: sq, onBoard: onBoard,
     sideOf: sideOf, typeOf: typeOf, inPalace: inPalace, crossedRiver: crossedRiver,
     mkMove: mkMove, moveFrom: moveFrom, moveTo: moveTo,
@@ -1534,8 +1617,8 @@ footer a:hover { text-decoration: underline; }
     this._bg = cv;
   };
 
-  // ---------- 棋子 ----------
-  BoardRenderer.prototype.drawPiece = function (g, x, y, piece, scale, alpha) {
+  // ---------- 棋子（支援揭棋暗子背面） ----------
+  BoardRenderer.prototype.drawPiece = function (g, x, y, piece, scale, alpha, isHidden, scaleX) {
     var R = this.cell * PIECE_RATIO * (scale || 1);
     var isRed = piece > 0;
     var t = X.typeOf(piece);
@@ -1543,6 +1626,11 @@ footer a:hover { text-decoration: underline; }
 
     g.save();
     g.globalAlpha = alpha == null ? 1 : alpha;
+    if (scaleX != null && scaleX !== 1) {
+      g.translate(x, y);
+      g.scale(scaleX, 1);
+      x = 0; y = 0;
+    }
 
     // 投影
     g.beginPath();
@@ -1551,6 +1639,50 @@ footer a:hover { text-decoration: underline; }
     g.filter = 'blur(3px)';
     g.fill();
     g.filter = 'none';
+
+    if (isHidden) {
+      // 揭棋暗子背面（紅漆／墨漆＋金色雙環雕紋）
+      var bg = g.createRadialGradient(x - R * 0.34, y - R * 0.38, R * 0.1, x, y, R * 1.05);
+      if (isRed) {
+        bg.addColorStop(0, '#c8453a');
+        bg.addColorStop(0.55, '#8f211c');
+        bg.addColorStop(1, '#58100d');
+      } else {
+        bg.addColorStop(0, '#445261');
+        bg.addColorStop(0.55, '#252f3a');
+        bg.addColorStop(1, '#12181f');
+      }
+      g.beginPath();
+      g.arc(x, y, R, 0, Math.PI * 2);
+      g.fillStyle = bg;
+      g.fill();
+
+      g.lineWidth = Math.max(1.3, R * 0.07);
+      g.strokeStyle = 'rgba(232,197,131,0.78)';
+      g.stroke();
+
+      g.beginPath();
+      g.arc(x, y, R * 0.72, 0, Math.PI * 2);
+      g.lineWidth = Math.max(1, R * 0.045);
+      g.strokeStyle = 'rgba(232,197,131,0.48)';
+      g.stroke();
+
+      // 中央菱形篆紋
+      var d = R * 0.30;
+      g.beginPath();
+      g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y);
+      g.closePath();
+      g.strokeStyle = 'rgba(244,218,162,0.72)';
+      g.lineWidth = Math.max(1.2, R * 0.055);
+      g.stroke();
+
+      g.beginPath();
+      g.arc(x, y, R * 0.09, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(244,218,162,0.85)';
+      g.fill();
+      g.restore();
+      return;
+    }
 
     // 棋子本体
     var gr = g.createRadialGradient(x - R * 0.36, y - R * 0.42, R * 0.12, x, y, R * 1.08);
@@ -1655,7 +1787,8 @@ footer a:hover { text-decoration: underline; }
       if (p === 0 || i === animTo) continue;
       var pt = this.pos(i);
       var sel = (i === this.selected);
-      this.drawPiece(g, pt.x, pt.y, p, sel ? 1.06 : 1);
+      var hid = !!(this.hidden && this.hidden[i]);
+      this.drawPiece(g, pt.x, pt.y, p, sel ? 1.06 : 1, 1, hid);
     }
 
     // 选中光环
@@ -1702,14 +1835,16 @@ footer a:hover { text-decoration: underline; }
       var x = a1.x + (a2.x - a1.x) * e;
       var y = a1.y + (a2.y - a1.y) * e;
       var lift = Math.sin(Math.PI * e) * cell * 0.10;
-      this.drawPiece(g, x, y - lift, an.piece, 1 + Math.sin(Math.PI * e) * 0.07);
+      var showHidden = an.wasHidden && k < 0.5;
+      var flipScaleX = an.wasHidden ? Math.max(0.08, Math.abs(Math.cos(k * Math.PI))) : 1;
+      this.drawPiece(g, x, y - lift, an.piece, 1 + Math.sin(Math.PI * e) * 0.07, 1, showHidden, flipScaleX);
       if (k >= 1) this.anim = null;
     }
   };
 
-  /** 播放一次移动动画（纯视觉，不承载对局逻辑） */
-  BoardRenderer.prototype.animateMove = function (from, to, piece, dur) {
-    this.anim = { from: from, to: to, piece: piece, t0: Date.now(), dur: dur || 220 };
+  /** 播放一次移動動畫（支援揭棋翻子動畫） */
+  BoardRenderer.prototype.animateMove = function (from, to, piece, dur, wasHidden) {
+    this.anim = { from: from, to: to, piece: piece, t0: Date.now(), dur: dur || 220, wasHidden: !!wasHidden };
   };
 
   BoardRenderer.prototype.setFlipped = function (f) {
@@ -1767,6 +1902,7 @@ footer a:hover { text-decoration: underline; }
       src.start();
     },
     move: function () { this.noise(0.06, 0.10, 2200); this.tone(320, 0.08, 'triangle', 0.10); },
+    flip: function () { this.noise(0.07, 0.12, 2600); this.tone(480, 0.07, 'triangle', 0.11); this.tone(660, 0.09, 'sine', 0.10, 0.045); },
     capture: function () { this.noise(0.13, 0.20, 900); this.tone(150, 0.18, 'square', 0.10); },
     check: function () { this.tone(880, 0.16, 'sine', 0.16); this.tone(1180, 0.22, 'sine', 0.14, 0.09); },
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { Sound.tone(f, 0.30, 'sine', 0.14, i * 0.10); }); },
@@ -1776,6 +1912,8 @@ footer a:hover { text-decoration: underline; }
   // ---------- 对局状态 ----------
   var G = {
     board: Int8Array.from(X.START),
+    hidden: new Uint8Array(90),
+    variant: 'standard', // 'standard' | 'jieqi'
     side: X.RED,
     mode: 'online',      // 'online' | 'ai' | 'pvp'
     humanSide: X.RED,
@@ -1806,9 +1944,37 @@ footer a:hover { text-decoration: underline; }
   };
 
   function getTC() { return TIME_CONTROLS[G.timeControl] || TIME_CONTROLS['10+5']; }
+  function isJieqi() { return G.variant === 'jieqi'; }
+  function pieceName(p) { return (p > 0 ? '紅' : '黑') + X.GLYPH[X.typeOf(p)][p > 0 ? 0 : 1]; }
+
+  // 揭棋輕量 AI（僅看合法步與公開資訊，不偷看暗子底牌）
+  var JIEQI_VAL = [0, 10000, 180, 180, 420, 900, 460, 130];
+  function pickJieqiAIMove() {
+    var moves = X.legalMoves(G.board, G.side, G.hidden, true);
+    if (!moves.length) return 0;
+    var best = moves[0], bestScore = -1e9;
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i], f = X.moveFrom(m), t = X.moveTo(m);
+      var cap = G.board[t], capHid = G.hidden[t], srcHid = G.hidden[f];
+      var score = Math.random() * 25;
+      if (cap !== 0) {
+        score += capHid ? 340 : JIEQI_VAL[X.typeOf(cap)];
+      }
+      if (srcHid) score += 90; // 鼓勵翻開暗子
+      // 試走一步看是否將軍
+      var hf = G.hidden[f], ht = G.hidden[t];
+      G.board[t] = G.board[f]; G.board[f] = 0;
+      G.hidden[t] = 0; G.hidden[f] = 0;
+      if (X.inCheck(G.board, -G.side, G.hidden, true)) score += 160;
+      G.board[f] = G.board[t]; G.board[t] = cap;
+      G.hidden[f] = hf; G.hidden[t] = ht;
+      if (score > bestScore) { bestScore = score; best = m; }
+    }
+    return best;
+  }
 
   // ---------- 線上對戰連線模組 (PeerJS WebRTC P2P) ----------
-  var ROOM_PREFIX = 'xq-p2p-v2-';
+  var ROOM_PREFIX = 'xq-p2p-v3-';
   var Net = {
     peer: null,
     conn: null,
@@ -1846,9 +2012,15 @@ footer a:hover { text-decoration: underline; }
         var label = mySide === X.RED ? '紅方（先手）' : '黑方（後手）';
         self.setBadge('已連線！你是' + label, 'ok');
         if (mySide === X.RED) {
-          conn.send({ type: 'init', timeControl: G.timeControl });
           newGame();
-          updateStatus('連線成功！輪到你（紅方）先手。', '');
+          conn.send({
+            type: 'init',
+            timeControl: G.timeControl,
+            variant: G.variant,
+            board: Array.from(G.board),
+            hidden: Array.from(G.hidden)
+          });
+          updateStatus('連線成功！' + (isJieqi() ? '揭棋開局，' : '') + '輪到你（紅方）先手。', '');
         }
       });
 
@@ -1859,8 +2031,15 @@ footer a:hover { text-decoration: underline; }
             G.timeControl = msg.timeControl;
             syncTimeControlUI();
           }
-          newGame();
-          updateStatus('連線成功！等待紅方先手…', '');
+          if (msg.variant === 'standard' || msg.variant === 'jieqi') {
+            G.variant = msg.variant;
+            syncVariantUI();
+          }
+          newGame({
+            board: msg.board ? Int8Array.from(msg.board) : null,
+            hidden: msg.hidden ? Uint8Array.from(msg.hidden) : null
+          });
+          updateStatus('連線成功！' + (isJieqi() ? '揭棋開局，' : '') + '等待紅方先手…', '');
         } else if (msg.type === 'move' && G.mode === 'online' && !G.over && !G.busy && G.side !== G.mySide) {
           if (msg.clock) {
             G.clock[1] = msg.clock[1];
@@ -1969,13 +2148,13 @@ footer a:hover { text-decoration: underline; }
   // ---------- 工具 ----------
   function posKey() {
     var s = '';
-    for (var i = 0; i < 90; i++) s += String.fromCharCode(G.board[i] + 8);
+    for (var i = 0; i < 90; i++) s += String.fromCharCode(G.board[i] + 8 + (G.hidden[i] ? 32 : 0));
     return s + (G.side > 0 ? 'r' : 'b');
   }
   function sideName(s) { return s === X.RED ? '紅方' : '黑方'; }
 
   function legalFrom(sq) {
-    var all = X.legalMoves(G.board, G.side), res = [];
+    var all = X.legalMoves(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi()), res = [];
     for (var i = 0; i < all.length; i++) {
       if (X.moveFrom(all[i]) === sq) res.push(X.moveTo(all[i]));
     }
@@ -2054,6 +2233,11 @@ footer a:hover { text-decoration: underline; }
   }
 
   function updateEval() {
+    if (isJieqi()) {
+      $('evalFill').style.width = '50%';
+      $('evalText').textContent = '揭棋保密中';
+      return;
+    }
     var raw = AI.evaluate(G.board);
     var pct = Math.max(-1, Math.min(1, raw / 1600));
     $('evalFill').style.width = ((pct + 1) / 2 * 100) + '%';
@@ -2064,22 +2248,33 @@ footer a:hover { text-decoration: underline; }
 
   function refresh() {
     renderer.board = G.board;
+    renderer.hidden = isJieqi() ? G.hidden : null;
     renderer.selected = G.selected;
     renderer.targets = G.targets;
     var last = G.history[G.history.length - 1];
     renderer.lastMove = last ? { from: last.from, to: last.to } : null;
-    renderer.checkSq = X.inCheck(G.board, G.side) ? X.findKing(G.board, G.side) : -1;
+    renderer.checkSq = X.inCheck(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi()) ? X.findKing(G.board, G.side) : -1;
     updateTurn();
     updateMoveList();
     updateCaptured();
     updateEval();
     $('btnUndo').disabled = G.history.length === 0 || G.busy || G.mode === 'online';
-    $('btnHint').disabled = G.busy || G.over || G.mode === 'online';
+    $('btnHint').disabled = G.busy || G.over || G.mode === 'online' || isJieqi();
   }
 
   // ---------- 对局流程 ----------
-  function newGame() {
-    G.board = Int8Array.from(X.START);
+  function newGame(customInit) {
+    if (customInit && customInit.board) {
+      G.board = customInit.board;
+      G.hidden = customInit.hidden || new Uint8Array(90);
+    } else if (isJieqi()) {
+      var jq = X.createJieqiStart();
+      G.board = jq.board;
+      G.hidden = jq.hidden;
+    } else {
+      G.board = Int8Array.from(X.START);
+      G.hidden = new Uint8Array(90);
+    }
     G.side = X.RED;
     G.history = [];
     G.captured = { 1: [], '-1': [] };
@@ -2095,7 +2290,7 @@ footer a:hover { text-decoration: underline; }
     hideOverlay();
     updateClock();
     refresh();
-    updateStatus('新局開始，紅先。', '');
+    updateStatus(G.variant === 'jieqi' ? '揭棋開局！點擊暗子走棋即翻開。' : '新局開始，紅先。', '');
     if (G.mode === 'ai' && G.side !== G.humanSide) scheduleAI();
   }
 
@@ -2120,14 +2315,25 @@ footer a:hover { text-decoration: underline; }
     }
     if (G.mode === 'online' && !isRemote) Net.sendMove(from, to);
 
-    var text = X.moveToChinese(G.board, from, to);
+    var wasHidden = !!(isJieqi() && G.hidden[from]);
+    var capWasHidden = !!(isJieqi() && G.hidden[to]);
     var piece = G.board[from];
     var cap = G.board[to];
+    var text = wasHidden
+      ? ('揭【' + X.GLYPH[X.typeOf(piece)][piece > 0 ? 0 : 1] + '】')
+      : X.moveToChinese(G.board, from, to);
 
     G.board[to] = piece;
     G.board[from] = 0;
+    if (isJieqi()) {
+      G.hidden[from] = 0;
+      G.hidden[to] = 0; // 落子即翻開明子
+    }
     if (cap !== 0) G.captured[String(X.sideOf(cap))].push(cap);
-    G.history.push({ from: from, to: to, captured: cap, side: mover, text: text });
+    G.history.push({
+      from: from, to: to, captured: cap, side: mover, text: text,
+      wasHidden: wasHidden, capWasHidden: capWasHidden
+    });
     G.selected = -1;
     G.targets = [];
     G.side = -G.side;
@@ -2136,20 +2342,22 @@ footer a:hover { text-decoration: underline; }
     updateClock();
     refresh();
 
-    var DUR = 200;
-    renderer.animateMove(from, to, piece, DUR);
+    var DUR = wasHidden ? 280 : 200;
+    renderer.animateMove(from, to, piece, DUR, wasHidden);
     setTimeout(function () {
-      if (cap !== 0) Sound.capture(); else Sound.move();
-      afterMove(cap);
+      if (cap !== 0) Sound.capture();
+      else if (wasHidden) Sound.flip();
+      else Sound.move();
+      afterMove(cap, wasHidden ? piece : 0, capWasHidden ? cap : 0);
     }, DUR);
   }
 
-  function afterMove(cap) {
+  function afterMove(cap, revealedPiece, revealedCap) {
     var key = posKey();
     G.positions[key] = (G.positions[key] || 0) + 1;
 
-    var legal = X.legalMoves(G.board, G.side);
-    var checked = X.inCheck(G.board, G.side);
+    var legal = X.legalMoves(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi());
+    var checked = X.inCheck(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi());
 
     if (legal.length === 0) {
       var winner = -G.side;
@@ -2181,7 +2389,11 @@ footer a:hover { text-decoration: underline; }
       Sound.check();
       updateStatus(sideName(G.side) + '被將軍！', 'check');
     } else {
-      updateStatus(cap !== 0 ? '吃子！' : '', '');
+      var msg = '';
+      if (revealedPiece) msg += '翻出【' + pieceName(revealedPiece) + '】';
+      if (revealedCap) msg += (msg ? '，' : '') + '吃掉暗子【' + pieceName(revealedCap) + '】！';
+      else if (cap !== 0) msg += (msg ? '，吃子！' : '吃子！');
+      updateStatus(msg, revealedPiece ? 'hint' : '');
     }
 
     if (G.mode === 'ai' && G.side !== G.humanSide) scheduleAI();
@@ -2193,19 +2405,23 @@ footer a:hover { text-decoration: underline; }
     $('thinking').classList.add('on');
     updateStatus('電腦思考中…', 'thinking');
     setTimeout(function () {
-      var lv = AI.LEVELS[G.level];
-      var mv = AI.bookMove(G.board, G.side, G.history.length);
-      var info = null;
-      if (!mv) {
-        info = AI.think(G.board, G.side, lv);
-        mv = info.move;
+      var mv = 0, info = null;
+      if (isJieqi()) {
+        mv = pickJieqiAIMove();
+      } else {
+        var lv = AI.LEVELS[G.level];
+        mv = AI.bookMove(G.board, G.side, G.history.length);
+        if (!mv) {
+          info = AI.think(G.board, G.side, lv);
+          mv = info.move;
+        }
       }
       $('thinking').classList.remove('on');
       if (!mv) { G.busy = false; return; }
       if (info) {
         $('aiInfo').textContent = '深度 ' + info.depth + ' · ' + (info.nodes / 1000).toFixed(0) + 'k 節點 · ' + info.ms + 'ms';
       } else {
-        $('aiInfo').textContent = '開局庫';
+        $('aiInfo').textContent = isJieqi() ? '揭棋模式' : '開局庫';
       }
       doMove(X.moveFrom(mv), X.moveTo(mv));
     }, 40);
@@ -2222,6 +2438,7 @@ footer a:hover { text-decoration: underline; }
       if (G.positions[key]) G.positions[key]--;
       G.board[h.from] = G.board[h.to];
       G.board[h.to] = h.captured;
+      if (isJieqi()) { G.hidden[h.from] = h.wasHidden ? 1 : 0; G.hidden[h.to] = h.capWasHidden ? 1 : 0; }
       if (h.captured !== 0) {
         var arr = G.captured[String(X.sideOf(h.captured))];
         arr.pop();
@@ -2361,8 +2578,16 @@ footer a:hover { text-decoration: underline; }
 
     function syncModeUI() {
       $('sideRow').style.display = G.mode === 'ai' ? '' : 'none';
-      $('levelRow').style.display = G.mode === 'ai' ? '' : 'none';
+      $('levelRow').style.display = (G.mode === 'ai' && !isJieqi()) ? '' : 'none';
       $('onlinePanel').style.display = G.mode === 'online' ? 'flex' : 'none';
+    }
+    function syncVariantUI() {
+      var g = $('variantSel');
+      g.querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.value === G.variant);
+      });
+      $('jieqiTip').style.display = isJieqi() ? 'block' : 'none';
+      syncModeUI();
     }
     function syncTimeControlUI() {
       var g = $('timeSel');
@@ -2376,6 +2601,11 @@ footer a:hover { text-decoration: underline; }
       syncModeUI();
       newGame();
     });
+    bindSeg('variantSel', function (v) {
+      G.variant = v;
+      syncVariantUI();
+      newGame();
+    });
     bindSeg('timeSel', function (v) {
       G.timeControl = v;
       newGame();
@@ -2385,7 +2615,7 @@ footer a:hover { text-decoration: underline; }
     $('roomInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') Net.joinRoom($('roomInput').value);
     });
-    syncModeUI();
+    syncVariantUI();
     syncTimeControlUI();
     bindSeg('sideSel', function (v) {
       G.humanSide = v === 'red' ? X.RED : X.BLACK;
