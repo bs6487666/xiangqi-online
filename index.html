@@ -891,6 +891,31 @@ footer a:hover { text-decoration: underline; }
   }
 }
 
+
+/* ---------- 修正連吃與互動條浮動定位（防止觸發棋盤重繪閃爍） ---------- */
+.board-area {
+  position: relative;
+}
+#btnEndChain {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  min-width: 240px;
+  z-index: 20;
+  backdrop-filter: blur(8px);
+}
+#reqBanner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 520px);
+  z-index: 25;
+  backdrop-filter: blur(10px);
+}
+
 </style>
 </head>
 <body>
@@ -1916,18 +1941,24 @@ footer a:hover { text-decoration: underline; }
       w = Math.round((COLS - 1 + 2 * m) * cell);
       h = Math.round((ROWS - 1 + 2 * m) * cell);
     }
+    var dpr = global.devicePixelRatio || 1;
+    if (this.width === w && this.height === h && this.dpr === dpr && this._lastBanqi === this.isBanqi && this._bg) {
+      return;
+    }
     this.cell = cell;
-    this.dpr = global.devicePixelRatio || 1;
+    this.dpr = dpr;
+    this._lastBanqi = this.isBanqi;
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
-    this.canvas.width = Math.round(w * this.dpr);
-    this.canvas.height = Math.round(h * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ox = ox;
     this.oy = oy;
     this.width = w;
     this.height = h;
     this._bg = null;
+    this.draw();
   };
 
   /** 棋盘坐标 -> 画布像素（考虑翻转） */
