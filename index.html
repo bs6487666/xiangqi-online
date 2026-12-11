@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>中國象棋 · 線上對戰（含揭棋趣味模式）</title>
+<title>中國象棋 · 線上對戰（完整互動版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
@@ -368,6 +368,14 @@ header {
 }
 .cap-piece.r { color: #a8231f; }
 .cap-piece.b { color: #26333f; }
+
+.cap-piece.mystery {
+  background: radial-gradient(circle at 35% 35%, #7a5636, #3d2410);
+  color: var(--gold-soft);
+  border: 1px solid rgba(232, 197, 131, 0.55);
+  font-size: 11px;
+}
+
 .cap-empty { color: rgba(164, 148, 125, 0.5); font-size: 12px; }
 
 /* 棋谱 */
@@ -505,13 +513,18 @@ footer a:hover { text-decoration: underline; }
 
 .room-box {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
   background: rgba(217, 164, 65, 0.10);
   border: 1px dashed rgba(217, 164, 65, 0.45);
   border-radius: 9px;
-  padding: 8px 12px;
+  padding: 9px 12px;
+}
+.room-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .room-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -521,6 +534,22 @@ footer a:hover { text-decoration: underline; }
   color: var(--gold-soft);
   user-select: all;
 }
+.btn-copy {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  background: rgba(217, 164, 65, 0.20);
+  border: 1px solid rgba(217, 164, 65, 0.55);
+  color: var(--gold-soft);
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 600;
+  transition: background 0.15s, transform 0.1s;
+}
+.btn-copy:hover { background: rgba(217, 164, 65, 0.30); }
+.btn-copy:active { transform: scale(0.98); }
+
 .join-row {
   display: flex;
   gap: 6px;
@@ -578,8 +607,8 @@ footer a:hover { text-decoration: underline; }
   50% { opacity: 0.45; }
 }
 
-/* ---------- 揭棋規則小卡 ---------- */
-#jieqiTip {
+/* ---------- 玩法規則小卡 & 連吃結束按鈕 ---------- */
+#variantTip {
   font-size: 12px;
   line-height: 1.65;
   color: var(--gold-soft);
@@ -589,6 +618,278 @@ footer a:hover { text-decoration: underline; }
   padding: 9px 11px;
   margin-top: 10px;
 }
+#btnEndChain {
+  display: none;
+  width: 100%;
+  max-width: 560px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 164, 65, 0.75);
+  background: linear-gradient(135deg, rgba(217, 164, 65, 0.30), rgba(180, 90, 35, 0.30));
+  color: #fff2d6;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 1px;
+  box-shadow: 0 6px 18px rgba(217, 164, 65, 0.22);
+}
+#btnEndChain:hover { background: linear-gradient(135deg, rgba(217, 164, 65, 0.42), rgba(180, 90, 35, 0.42)); }
+#variantSel button { font-size: 12px; padding: 6px 4px; }
+
+/* ---------- 線上互動請求橫幅（悔棋 / 提和 / 再來一局） ---------- */
+#reqBanner {
+  display: none;
+  width: 100%;
+  max-width: 560px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(217, 164, 65, 0.16);
+  border: 1px solid rgba(217, 164, 65, 0.65);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+#reqBanner .req-msg {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #fff2d6;
+}
+#reqBanner .req-btns {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+#reqBanner button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-line);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#btnReqYes {
+  background: var(--gold);
+  color: #1c130a;
+  border-color: var(--gold);
+}
+#btnReqNo {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+.btn.danger {
+  border-color: rgba(212, 72, 59, 0.55);
+  color: #ffb8b0;
+}
+.btn.danger.confirming {
+  background: rgba(212, 72, 59, 0.85);
+  color: #fff;
+  border-color: var(--red);
+}
+
+
+
+/* ---------- v7: 電腦版一屏完整三欄佈局（免捲動看完整棋盤與所有資訊） ---------- */
+@media (min-width: 1024px) {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+  .app {
+    max-width: 1480px;
+    height: 100dvh;
+    min-height: 0;
+    padding: 10px 16px 12px;
+    gap: 10px;
+    overflow: hidden;
+  }
+  header {
+    flex: none;
+    margin-bottom: 0;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .seal {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+    border-radius: 8px;
+  }
+  .titles {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .titles h1 {
+    font-size: 21px;
+    letter-spacing: 3px;
+  }
+  .titles p {
+    margin: 0;
+    font-size: 11.5px;
+    letter-spacing: 1px;
+  }
+  .header-credit {
+    font-size: 11px;
+    color: var(--muted);
+    opacity: 0.78;
+  }
+  .main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 278px minmax(0, 1fr) 288px;
+    gap: 14px;
+    align-items: stretch;
+  }
+  .panel-left, .panel-right {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .panel-left {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .panel-right {
+    overflow: hidden;
+  }
+  .board-area {
+    height: 100%;
+    min-height: 0;
+    justify-content: center;
+    gap: 8px;
+  }
+  #boardWrap {
+    flex: 1;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .statusbar {
+    flex: none;
+    padding: 8px 14px;
+    max-width: 600px;
+  }
+  .card {
+    padding: 11px 13px;
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 12px;
+  }
+  .row {
+    margin-bottom: 7px;
+  }
+  .row:last-child {
+    margin-bottom: 0;
+  }
+  .actions {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .actions .btn {
+    padding: 7px 6px;
+    font-size: 12.5px;
+  }
+  #btnSound {
+    grid-column: span 3 !important;
+    padding: 6px;
+  }
+  .card-moves {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  #moveList {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+  .clocks {
+    gap: 8px;
+  }
+  .clock {
+    padding: 7px 8px;
+  }
+  .clock b {
+    font-size: 18px;
+  }
+  .cap-line {
+    margin-top: 6px;
+  }
+  #onlinePanel {
+    gap: 7px;
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  #variantTip {
+    margin-top: 8px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  footer {
+    display: none;
+  }
+}
+
+/* 平板與手機版（< 1024px）自動改為單欄順暢捲動 */
+@media (max-width: 1023px) {
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-credit {
+    display: none;
+  }
+  .main {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .board-area {
+    order: 1;
+  }
+  .panel-right {
+    order: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel-left {
+    order: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #boardWrap {
+    height: min(62vh, 520px);
+    min-height: 300px;
+  }
+  .actions {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  #btnSound {
+    grid-column: span 3 !important;
+  }
+  #moveList {
+    max-height: 200px;
+  }
+}
 
 </style>
 </head>
@@ -596,36 +897,37 @@ footer a:hover { text-decoration: underline; }
 <div class="app">
 
   <header>
-    <div class="seal">帥</div>
-    <div class="titles">
-      <h1>中國象棋 · 線上對戰</h1>
-      <p>XIANGQI ONLINE · 標準象棋 × 揭棋趣味模式 × 西洋棋計時</p>
+    <div class="header-left">
+      <div class="seal">帥</div>
+      <div class="titles">
+        <h1>中國象棋 · 線上對戰</h1>
+        <p>標準 × 揭棋 × 暗棋 × 連棋 · 西洋棋計時</p>
+      </div>
     </div>
+    <span class="header-credit">基於 j32ryc/xiangqi（MIT）· PeerJS P2P 連線</span>
   </header>
 
   <div class="main">
 
-    <!-- 棋盤 -->
-    <div class="board-area">
-      <div id="boardWrap"><canvas id="board"></canvas></div>
-      <div class="statusbar">
-        <span class="turn-dot red" id="turnDot"></span>
-        <span id="turnText">紅方走棋</span>
-        <span class="status" id="status">請先建立或加入房間開始對戰。</span>
-        <span class="dots" id="thinking"><i></i><i></i><i></i></span>
-      </div>
-    </div>
-
-    <!-- 側欄 -->
-    <aside class="side">
-
+    <!-- 左欄：對局設定與線上房間 -->
+    <aside class="panel-left">
       <div class="card">
         <h2>對局設定</h2>
         <div class="row">
           <label>玩法</label>
           <div class="seg" id="variantSel">
-            <button data-value="standard" class="active">標準象棋</button>
-            <button data-value="jieqi">揭棋（趣味）</button>
+            <button data-value="standard" class="active">標準</button>
+            <button data-value="jieqi">揭棋</button>
+            <button data-value="banqi">暗棋</button>
+            <button data-value="lianqi">連棋</button>
+          </div>
+        </div>
+
+        <div class="row" id="lianqiRow" style="display:none">
+          <label>連吃</label>
+          <div class="seg" id="lianqiRuleSel">
+            <button data-value="open" class="active">只能明吃</button>
+            <button data-value="blind">可暗吃</button>
           </div>
         </div>
 
@@ -649,27 +951,6 @@ footer a:hover { text-decoration: underline; }
           </div>
         </div>
 
-        <div id="jieqiTip" style="display:none">
-          <b>揭棋規則：</b>除帥／將外其餘 30 子隨機暗放。暗子依「所在初始位置」走法移動，落子即翻開！翻開後的<b>仕／士可出九宮</b>、<b>相／象可過河</b>。
-        </div>
-
-        <!-- 線上房間面板 -->
-        <div id="onlinePanel">
-          <div class="online-status">
-            <span class="net-dot" id="netDot"></span>
-            <span id="netText">尚未連線，請建立或加入房間</span>
-          </div>
-          <button class="btn primary" id="btnCreateRoom" style="width:100%">建立房間（執紅先行）</button>
-          <div class="room-box" id="roomBox" style="display:none">
-            <span style="font-size:12px;color:var(--muted)">房號</span>
-            <span class="room-code" id="roomCodeText">------</span>
-          </div>
-          <div class="join-row">
-            <input class="join-input" id="roomInput" maxlength="6" placeholder="輸入 6 碼房號">
-            <button class="btn" id="btnJoinRoom">加入</button>
-          </div>
-        </div>
-
         <div class="row" id="sideRow" style="display:none">
           <label>執子</label>
           <div class="seg" id="sideSel">
@@ -686,6 +967,57 @@ footer a:hover { text-decoration: underline; }
             <button data-value="master">大師</button>
           </div>
         </div>
+
+        <!-- 線上房間面板 -->
+        <div id="onlinePanel">
+          <div class="online-status">
+            <span class="net-dot" id="netDot"></span>
+            <span id="netText">尚未連線，請建立或加入房間</span>
+          </div>
+          <button class="btn primary" id="btnCreateRoom" style="width:100%">建立房間（先手）</button>
+          <div class="room-box" id="roomBox" style="display:none">
+            <div class="room-top">
+              <span style="font-size:12px;color:var(--muted)">房號</span>
+              <span class="room-code" id="roomCodeText">------</span>
+            </div>
+            <button class="btn-copy" id="btnCopyLink">一鍵複製邀請連結</button>
+          </div>
+          <div class="join-row">
+            <input class="join-input" id="roomInput" maxlength="6" placeholder="輸入 6 碼房號">
+            <button class="btn" id="btnJoinRoom">加入</button>
+          </div>
+        </div>
+
+        <div id="variantTip" style="display:none"></div>
+      </div>
+    </aside>
+
+    <!-- 中欄：完整棋盤與狀態列 -->
+    <div class="board-area">
+      <div id="boardWrap"><canvas id="board"></canvas></div>
+      <div id="reqBanner"><span class="req-msg" id="reqMsg">對方請求悔棋</span><div class="req-btns"><button id="btnReqYes">同意</button><button id="btnReqNo">拒絕</button></div></div>
+      <button id="btnEndChain">結束連吃（換對方回合）</button>
+      <div class="statusbar">
+        <span class="turn-dot red" id="turnDot"></span>
+        <span id="turnText">紅方走棋</span>
+        <span class="status" id="status">請先建立或加入房間開始對戰。</span>
+        <span class="dots" id="thinking"><i></i><i></i><i></i></span>
+      </div>
+    </div>
+
+    <!-- 右欄：計時、形勢、操作與可捲動棋譜 -->
+    <aside class="panel-right">
+      <div class="card">
+        <h2>計時與形勢 <em id="aiInfo"></em></h2>
+        <div class="clocks">
+          <div class="clock red" id="clockRedBox"><span>紅方剩餘</span><b id="timeRed">10:00</b></div>
+          <div class="clock black" id="clockBlackBox"><span>黑方剩餘</span><b id="timeBlack">10:00</b></div>
+        </div>
+        <div class="clock-meta" id="clockMeta">10 分鐘 + 每步 5 秒</div>
+        <div class="evalbar" style="margin-top:8px"><div id="evalFill"></div></div>
+        <span id="evalText">均勢</span>
+        <div class="cap-line"><i>紅損</i><div class="cap-row" id="capRed"></div></div>
+        <div class="cap-line"><i>黑損</i><div class="cap-row" id="capBlack"></div></div>
       </div>
 
       <div class="card">
@@ -694,36 +1026,23 @@ footer a:hover { text-decoration: underline; }
           <button class="btn primary" id="btnNew">新局</button>
           <button class="btn" id="btnUndo">悔棋</button>
           <button class="btn" id="btnHint">提示</button>
-          <button class="btn" id="btnFlip">翻轉棋盤</button>
-          <button class="btn" id="btnSound" style="grid-column: span 2"><span>音效開</span></button>
+          <button class="btn" id="btnFlip">翻轉</button>
+          <button class="btn" id="btnDraw">提和</button>
+          <button class="btn danger" id="btnResign">認輸</button>
+          <button class="btn" id="btnSound"><span>音效開</span></button>
         </div>
       </div>
 
-      <div class="cards-2">
-        <div class="card">
-          <h2>計時與形勢 <em id="aiInfo"></em></h2>
-          <div class="clocks">
-            <div class="clock red" id="clockRedBox"><span>紅方剩餘</span><b id="timeRed">10:00</b></div>
-            <div class="clock black" id="clockBlackBox"><span>黑方剩餘</span><b id="timeBlack">10:00</b></div>
-          </div>
-          <div class="clock-meta" id="clockMeta">10 分鐘 + 每步 5 秒</div>
-          <div class="evalbar" style="margin-top:12px"><div id="evalFill"></div></div>
-          <span id="evalText">均勢</span>
-          <div class="cap-line"><i>紅損</i><div class="cap-row" id="capRed"></div></div>
-          <div class="cap-line"><i>黑損</i><div class="cap-row" id="capBlack"></div></div>
-        </div>
-
-        <div class="card">
-          <h2>棋譜 <em><span id="moveCount">0</span> 手</em></h2>
-          <div id="moveList"></div>
-        </div>
+      <div class="card card-moves">
+        <h2>棋譜 <em><span id="moveCount">0</span> 手</em></h2>
+        <div id="moveList"></div>
       </div>
-
     </aside>
+
   </div>
 
   <footer>
-    基於 j32ryc/xiangqi（MIT）改寫 · 繁體中文 × 揭棋 × 西洋棋計時版
+    基於 j32ryc/xiangqi（MIT）改寫 · 標準 × 揭棋 × 暗棋 × 連棋
   </footer>
 </div>
 
@@ -809,13 +1128,11 @@ footer a:hover { text-decoration: underline; }
   var ADVISOR_STEP = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   var ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
-  /** 揭棋輔助：暗子依所在初始位置的原兵種走法，明子依真實兵種 */
   function effectiveType(board, hidden, s) {
     if (hidden && hidden[s]) return typeOf(START[s]);
     return typeOf(board[s]);
   }
 
-  /** 生成揭棋開局：帥/將明子固定原位，其餘雙方各 15 枚暗子隨機洗牌 */
   function createJieqiStart() {
     var board = Int8Array.from(START);
     var hidden = new Uint8Array(90);
@@ -839,7 +1156,6 @@ footer a:hover { text-decoration: underline; }
     return { board: board, hidden: hidden };
   }
 
-  /** 生成某一方的全部偽合法走法（支援標準象棋與揭棋） */
   function genMoves(board, side, out, hidden, isJieqi) {
     out.length = 0;
     for (var from = 0; from < 90; from++) {
@@ -882,7 +1198,7 @@ footer a:hover { text-decoration: underline; }
       } else if (t === ELEPHANT) {
         for (i = 0; i < 4; i++) {
           nr = r + ELEPHANT_STEP[i][0]; nc = c + ELEPHANT_STEP[i][1];
-          if (!onBoard(nr, nc) || ((!isJieqi || isHid) && !ownHalf(nr, side))) continue; // 標準象棋或暗子象不過河；揭棋明子象可過河
+          if (!onBoard(nr, nc) || ((!isJieqi || isHid) && !ownHalf(nr, side))) continue;
           if (board[sq(r + ELEPHANT_STEP[i][0] / 2, c + ELEPHANT_STEP[i][1] / 2)] !== EMPTY) continue; // 塞象眼
           to = sq(nr, nc);
           if (board[to] === EMPTY || sideOf(board[to]) !== side) out.push(mkMove(from, to));
@@ -927,13 +1243,11 @@ footer a:hover { text-decoration: underline; }
     return -1;
   }
 
-  /** side 方的將/帥是否被攻擊（含「白臉將」與揭棋出宮士/過河象） */
   function inCheck(board, side, hidden, isJieqi) {
     var k = findKing(board, side);
     if (k < 0) return true;
     var kr = row(k), kc = col(k), d, nr, nc, s, p, t;
 
-    // 車 / 炮 / 對面將
     for (d = 0; d < 4; d++) {
       nr = kr + ORTHO[d][0]; nc = kc + ORTHO[d][1];
       var found = 0;
@@ -955,7 +1269,6 @@ footer a:hover { text-decoration: underline; }
       }
     }
 
-    // 馬（需判斷是否被蹩腿）
     for (d = 0; d < 8; d++) {
       nr = kr + HORSE_STEP[d][0]; nc = kc + HORSE_STEP[d][1];
       if (!onBoard(nr, nc)) continue;
@@ -967,7 +1280,6 @@ footer a:hover { text-decoration: underline; }
       if (board[sq(lr, lc)] === EMPTY) return true;
     }
 
-    // 兵 / 卒
     var pf = side === RED ? -1 : 1;
     if (onBoard(kr + pf, kc)) {
       s = sq(kr + pf, kc);
@@ -981,7 +1293,6 @@ footer a:hover { text-decoration: underline; }
       if (p !== EMPTY && sideOf(p) !== side && effectiveType(board, hidden, s) === PAWN && crossedRiver(kr, -side)) return true;
     }
 
-    // 揭棋特有：敵方明子仕/士可出九宮斜將、明子相/象可過河飛田將
     if (isJieqi) {
       for (d = 0; d < 4; d++) {
         nr = kr + ADVISOR_STEP[d][0]; nc = kc + ADVISOR_STEP[d][1];
@@ -1003,7 +1314,6 @@ footer a:hover { text-decoration: underline; }
     return false;
   }
 
-  /** 過濾掉會導致自己被將的走法（支援揭棋） */
   function legalMoves(board, side, hidden, isJieqi) {
     var pseudo = [];
     genMoves(board, side, pseudo, hidden, isJieqi);
@@ -1076,6 +1386,152 @@ footer a:hover { text-decoration: underline; }
     moveToChinese: moveToChinese
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+
+(function (global) {
+  'use strict';
+  var X = global.Xiangqi;
+  var RANK = {};
+  RANK[X.KING] = 7;
+  RANK[X.ADVISOR] = 6;
+  RANK[X.ELEPHANT] = 5;
+  RANK[X.ROOK] = 4;
+  RANK[X.HORSE] = 3;
+  RANK[X.CANNON] = 2;
+  RANK[X.PAWN] = 1;
+
+  var DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  function bRow(i) { return (i / 8) | 0; }
+  function bCol(i) { return i % 8; }
+  function bSq(r, c) { return r * 8 + c; }
+  function inBounds(r, c) { return r >= 0 && r < 4 && c >= 0 && c < 8; }
+
+  function createStart() {
+    var pool = [];
+    for (var i = 0; i < 90; i++) {
+      if (X.START[i] !== 0) pool.push(X.START[i]);
+    }
+    for (var k = pool.length - 1; k > 0; k--) {
+      var j = Math.floor(Math.random() * (k + 1));
+      var t = pool[k]; pool[k] = pool[j]; pool[j] = t;
+    }
+    var board = Int8Array.from(pool);
+    var hidden = new Uint8Array(32);
+    hidden.fill(1);
+    return { board: board, hidden: hidden };
+  }
+
+  function canCapture(attPiece, tgtPiece) {
+    if (attPiece === 0 || tgtPiece === 0) return false;
+    if (X.sideOf(attPiece) === X.sideOf(tgtPiece)) return false;
+    var at = X.typeOf(attPiece), tt = X.typeOf(tgtPiece);
+    if (at === X.CANNON) return true;
+    if (at === X.PAWN) return tt === X.KING || tt === X.PAWN;
+    if (at === X.KING) return tt !== X.PAWN;
+    return RANK[at] >= RANK[tt];
+  }
+
+  function targetsFrom(board, hidden, sq, capturesOnly, allowBlind) {
+    var p = board[sq];
+    if (p === 0 || hidden[sq]) return [];
+    var side = X.sideOf(p), t = X.typeOf(p);
+    var r = bRow(sq), c = bCol(sq);
+    var res = [];
+
+    for (var d = 0; d < 4; d++) {
+      var nr = r + DIRS[d][0], nc = c + DIRS[d][1];
+      if (!inBounds(nr, nc)) continue;
+      var ns = bSq(nr, nc);
+      var np = board[ns];
+      if (np === 0) {
+        if (!capturesOnly) res.push(ns);
+      } else if (t !== X.CANNON) {
+        if (!hidden[ns] && canCapture(p, np)) res.push(ns);
+        else if (allowBlind && hidden[ns]) res.push(ns);
+      }
+    }
+
+    if (t === X.CANNON) {
+      for (var d2 = 0; d2 < 4; d2++) {
+        var rr = r + DIRS[d2][0], cc = c + DIRS[d2][1];
+        var jumped = false;
+        while (inBounds(rr, cc)) {
+          var s = bSq(rr, cc);
+          if (board[s] !== 0) {
+            if (!jumped) {
+              jumped = true;
+            } else {
+              if (!hidden[s] && X.sideOf(board[s]) !== side) res.push(s);
+              else if (allowBlind && hidden[s]) res.push(s);
+              break;
+            }
+          }
+          rr += DIRS[d2][0]; cc += DIRS[d2][1];
+        }
+      }
+    }
+    return res;
+  }
+
+  function hasAnyAction(board, hidden, side) {
+    for (var i = 0; i < 32; i++) {
+      if (board[i] !== 0 && hidden[i]) return true;
+      if (board[i] !== 0 && !hidden[i] && X.sideOf(board[i]) === side) {
+        if (targetsFrom(board, hidden, i, false).length > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function countPieces(board, side) {
+    var n = 0;
+    for (var i = 0; i < 32; i++) if (board[i] !== 0 && X.sideOf(board[i]) === side) n++;
+    return n;
+  }
+
+  function pickAIMove(board, hidden, side, chainSq) {
+    var actions = [];
+    if (chainSq >= 0) {
+      var ct = targetsFrom(board, hidden, chainSq, true);
+      for (var i = 0; i < ct.length; i++) {
+        var score = 100 + RANK[X.typeOf(board[ct[i]])] * 40 + Math.random() * 10;
+        actions.push({ kind: 'move', from: chainSq, to: ct[i], score: score });
+      }
+      if (!actions.length) return { kind: 'endChain' };
+      actions.sort(function (a, b) { return b.score - a.score; });
+      return actions[0];
+    }
+
+    for (var sq = 0; sq < 32; sq++) {
+      if (board[sq] !== 0 && hidden[sq]) {
+        actions.push({ kind: 'flip', sq: sq, score: 50 + Math.random() * 25 });
+      } else if (board[sq] !== 0 && !hidden[sq] && X.sideOf(board[sq]) === side) {
+        var tgts = targetsFrom(board, hidden, sq, false);
+        for (var j = 0; j < tgts.length; j++) {
+          var to = tgts[j];
+          var s2 = board[to] !== 0 ? (140 + RANK[X.typeOf(board[to])] * 45) : (15 + Math.random() * 15);
+          actions.push({ kind: 'move', from: sq, to: to, score: s2 });
+        }
+      }
+    }
+    if (!actions.length) return null;
+    actions.sort(function (a, b) { return b.score - a.score; });
+    return actions[0];
+  }
+
+  global.Banqi = {
+    RANK: RANK,
+    bRow: bRow, bCol: bCol, bSq: bSq,
+    createStart: createStart,
+    canCapture: canCapture,
+    targetsFrom: targetsFrom,
+    hasAnyAction: hasAnyAction,
+    countPieces: countPieces,
+    pickAIMove: pickAIMove
+  };
+})(window);
 
 </script>
 <script>
@@ -1414,6 +1870,8 @@ footer a:hover { text-decoration: underline; }
     this.dpr = global.devicePixelRatio || 1;
 
     this.board = Int8Array.from(X.START);
+    this.hidden = null;
+    this.isBanqi = false;
     this.selected = -1;
     this.targets = [];
     this.lastMove = null;   // {from, to}
@@ -1441,37 +1899,55 @@ footer a:hover { text-decoration: underline; }
 
   /** 根据容器尺寸重算棋盘布局 */
   BoardRenderer.prototype.resize = function (cssW, cssH) {
-    var m = MARGIN_RATIO;
-    var cell = Math.min(cssW / (COLS - 1 + 2 * m), cssH / (ROWS - 1 + 2 * m));
-    cell = Math.max(24, Math.floor(cell));
+    var cell, w, h, ox, oy;
+    if (this.isBanqi) {
+      cell = Math.min(cssW / 9.0, cssH / 5.0);
+      cell = Math.max(30, Math.min(82, Math.floor(cell)));
+      ox = Math.round(cell * 0.5);
+      oy = Math.round(cell * 0.5);
+      w = Math.round(cell * 8 + ox * 2);
+      h = Math.round(cell * 4 + oy * 2);
+    } else {
+      var m = MARGIN_RATIO;
+      cell = Math.min(cssW / (COLS - 1 + 2 * m), cssH / (ROWS - 1 + 2 * m));
+      cell = Math.max(24, Math.floor(cell));
+      ox = Math.round(m * cell);
+      oy = Math.round(m * cell);
+      w = Math.round((COLS - 1 + 2 * m) * cell);
+      h = Math.round((ROWS - 1 + 2 * m) * cell);
+    }
     this.cell = cell;
-
-    var w = Math.round((COLS - 1 + 2 * m) * cell);
-    var h = Math.round((ROWS - 1 + 2 * m) * cell);
     this.dpr = global.devicePixelRatio || 1;
-
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-
-    this.ox = Math.round(m * cell);
-    this.oy = Math.round(m * cell);
+    this.ox = ox;
+    this.oy = oy;
     this.width = w;
     this.height = h;
-    this._bg = null; // 尺寸变化后重建静态层
+    this._bg = null;
   };
 
   /** 棋盘坐标 -> 画布像素（考虑翻转） */
   BoardRenderer.prototype.pos = function (sq) {
+    if (this.isBanqi) {
+      var br = (sq / 8) | 0, bc = sq % 8;
+      return { x: this.ox + (bc + 0.5) * this.cell, y: this.oy + (br + 0.5) * this.cell };
+    }
     var r = X.row(sq), c = X.col(sq);
     if (this.flipped) { r = 9 - r; c = 8 - c; }
     return { x: this.ox + c * this.cell, y: this.oy + r * this.cell };
   };
 
-  /** 画布像素 -> 棋盘格子，超出范围返回 -1 */
   BoardRenderer.prototype.hitTest = function (px, py) {
+    if (this.isBanqi) {
+      var bc = Math.floor((px - this.ox) / this.cell);
+      var br = Math.floor((py - this.oy) / this.cell);
+      if (br < 0 || br > 3 || bc < 0 || bc > 7) return -1;
+      return br * 8 + bc;
+    }
     var c = Math.round((px - this.ox) / this.cell);
     var r = Math.round((py - this.oy) / this.cell);
     if (r < 0 || r > 9 || c < 0 || c > 8) return -1;
@@ -1524,6 +2000,23 @@ footer a:hover { text-decoration: underline; }
     var LINE = 'rgba(88,54,22,0.78)';
     g.strokeStyle = LINE;
     g.lineCap = 'round';
+
+    if (this.isBanqi) {
+      var gw = cell * 8, gh = cell * 4;
+      g.strokeStyle = 'rgba(72,44,18,0.85)';
+      g.lineWidth = Math.max(2.4, cell * 0.05);
+      g.strokeRect(ox, oy, gw, gh);
+      g.strokeStyle = 'rgba(72,44,18,0.48)';
+      g.lineWidth = Math.max(1.2, cell * 0.025);
+      for (var br = 1; br < 4; br++) {
+        g.beginPath(); g.moveTo(ox, oy + br * cell); g.lineTo(ox + gw, oy + br * cell); g.stroke();
+      }
+      for (var bc = 1; bc < 8; bc++) {
+        g.beginPath(); g.moveTo(ox + bc * cell, oy); g.lineTo(ox + bc * cell, oy + gh); g.stroke();
+      }
+      this._bg = cv;
+      return;
+    }
 
     // 横线
     g.lineWidth = 1.3;
@@ -1617,9 +2110,9 @@ footer a:hover { text-decoration: underline; }
     this._bg = cv;
   };
 
-  // ---------- 棋子（支援揭棋暗子背面） ----------
+  // ---------- 棋子（支援揭棋雙色棋背＆暗棋中性胡桃木棋背） ----------
   BoardRenderer.prototype.drawPiece = function (g, x, y, piece, scale, alpha, isHidden, scaleX) {
-    var R = this.cell * PIECE_RATIO * (scale || 1);
+    var R = this.cell * (this.isBanqi ? 0.42 : PIECE_RATIO) * (scale || 1);
     var isRed = piece > 0;
     var t = X.typeOf(piece);
     var glyph = X.GLYPH[t][isRed ? 0 : 1];
@@ -1641,9 +2134,12 @@ footer a:hover { text-decoration: underline; }
     g.filter = 'none';
 
     if (isHidden) {
-      // 揭棋暗子背面（紅漆／墨漆＋金色雙環雕紋）
       var bg = g.createRadialGradient(x - R * 0.34, y - R * 0.38, R * 0.1, x, y, R * 1.05);
-      if (isRed) {
+      if (this.isBanqi) {
+        bg.addColorStop(0, '#7d5634');
+        bg.addColorStop(0.55, '#54351c');
+        bg.addColorStop(1, '#311d0d');
+      } else if (isRed) {
         bg.addColorStop(0, '#c8453a');
         bg.addColorStop(0.55, '#8f211c');
         bg.addColorStop(1, '#58100d');
@@ -1667,7 +2163,6 @@ footer a:hover { text-decoration: underline; }
       g.strokeStyle = 'rgba(232,197,131,0.48)';
       g.stroke();
 
-      // 中央菱形篆紋
       var d = R * 0.30;
       g.beginPath();
       g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y);
@@ -1782,7 +2277,7 @@ footer a:hover { text-decoration: underline; }
     // 棋子
     var animFrom = this.anim ? this.anim.from : -1;
     var animTo = this.anim ? this.anim.to : -1;
-    for (i = 0; i < 90; i++) {
+    for (i = 0; i < this.board.length; i++) {
       p = this.board[i];
       if (p === 0 || i === animTo) continue;
       var pt = this.pos(i);
@@ -1811,9 +2306,10 @@ footer a:hover { text-decoration: underline; }
       var ts = this.targets[i], tp = this.pos(ts);
       g.save();
       if (this.board[ts] !== 0) {
+        var isBlindTgt = !!(this.isBanqi && this.hidden && this.hidden[ts]);
         g.beginPath();
-        g.arc(tp.x, tp.y, cell * PIECE_RATIO * 1.14, 0, Math.PI * 2);
-        g.strokeStyle = 'rgba(202,74,52,0.85)';
+        g.arc(tp.x, tp.y, cell * (this.isBanqi ? 0.44 : PIECE_RATIO) * 1.08, 0, Math.PI * 2);
+        g.strokeStyle = isBlindTgt ? 'rgba(232,197,131,0.95)' : 'rgba(202,74,52,0.88)';
         g.lineWidth = 3.2;
         g.setLineDash([cell * 0.16, cell * 0.12]);
         g.stroke();
@@ -1842,7 +2338,6 @@ footer a:hover { text-decoration: underline; }
     }
   };
 
-  /** 播放一次移動動畫（支援揭棋翻子動畫） */
   BoardRenderer.prototype.animateMove = function (from, to, piece, dur, wasHidden) {
     this.anim = { from: from, to: to, piece: piece, t0: Date.now(), dur: dur || 220, wasHidden: !!wasHidden };
   };
@@ -1866,6 +2361,7 @@ footer a:hover { text-decoration: underline; }
 
   var X = global.Xiangqi;
   var AI = global.XiangqiAI;
+  var BQ = global.Banqi;
 
   // ---------- 音效（WebAudio 合成，无需外部资源）----------
   var Sound = {
@@ -1913,12 +2409,20 @@ footer a:hover { text-decoration: underline; }
   var G = {
     board: Int8Array.from(X.START),
     hidden: new Uint8Array(90),
-    variant: 'standard', // 'standard' | 'jieqi'
+    variant: 'standard',
     side: X.RED,
-    mode: 'online',      // 'online' | 'ai' | 'pvp'
+    mode: 'online',
     humanSide: X.RED,
     mySide: X.RED,
-    timeControl: '10+5', // 'none' | '3+2' | '5+3' | '10+5' | '15+10'
+    isHost: true,
+    banqiAssigned: false,
+    banqiTurnPlayer: 1,
+    chainSq: -1,
+    chainCount: 0,
+    lianqiRule: 'open',  // 'open' (只能明吃) | 'blind' (可暗吃)
+    hostStartsFirst: true,
+    pendingReq: null,    // 'undo' | 'draw' | 'rematch'
+    timeControl: '10+5',
     level: 'normal',
     history: [],         // {from,to,captured,side,text}
     captured: { 1: [], '-1': [] },  // key 为被吃方
@@ -1934,7 +2438,7 @@ footer a:hover { text-decoration: underline; }
 
   var $ = function (id) { return document.getElementById(id); };
 
-  // ---------- 西洋棋倒數加秒制設定 ----------
+  // ---------- 西洋棋倒數加秒制 ----------
   var TIME_CONTROLS = {
     'none':  { baseMs: 0,           incMs: 0,     label: '無限時間（正向計時）' },
     '3+2':   { baseMs: 3 * 60000,   incMs: 2000,  label: '3 分鐘 + 每步 2 秒' },
@@ -1945,9 +2449,21 @@ footer a:hover { text-decoration: underline; }
 
   function getTC() { return TIME_CONTROLS[G.timeControl] || TIME_CONTROLS['10+5']; }
   function isJieqi() { return G.variant === 'jieqi'; }
+  function isBanqiMode() { return G.variant === 'banqi' || G.variant === 'lianqi'; }
+  function isLianqi() { return G.variant === 'lianqi'; }
+  function isSpecialVariant() { return G.variant !== 'standard'; }
+  function variantLabel() {
+    return { standard: '標準象棋', jieqi: '揭棋', banqi: '暗棋', lianqi: '連棋（暗棋連吃）' }[G.variant] || '標準象棋';
+  }
+  function startHintText() {
+    if (isLianqi()) return '連棋開局！先手翻開首子決定顏色，吃子後可連續追擊！';
+    if (isBanqiMode()) return '暗棋開局！先手點擊任意暗子翻開決定紅黑。';
+    if (isJieqi()) return '揭棋開局！點擊暗子走棋即翻開。';
+    return '新局開始，紅先。';
+  }
   function pieceName(p) { return (p > 0 ? '紅' : '黑') + X.GLYPH[X.typeOf(p)][p > 0 ? 0 : 1]; }
 
-  // 揭棋輕量 AI（僅看合法步與公開資訊，不偷看暗子底牌）
+  // 揭棋輕量 AI
   var JIEQI_VAL = [0, 10000, 180, 180, 420, 900, 460, 130];
   function pickJieqiAIMove() {
     var moves = X.legalMoves(G.board, G.side, G.hidden, true);
@@ -1957,11 +2473,8 @@ footer a:hover { text-decoration: underline; }
       var m = moves[i], f = X.moveFrom(m), t = X.moveTo(m);
       var cap = G.board[t], capHid = G.hidden[t], srcHid = G.hidden[f];
       var score = Math.random() * 25;
-      if (cap !== 0) {
-        score += capHid ? 340 : JIEQI_VAL[X.typeOf(cap)];
-      }
-      if (srcHid) score += 90; // 鼓勵翻開暗子
-      // 試走一步看是否將軍
+      if (cap !== 0) score += capHid ? 340 : JIEQI_VAL[X.typeOf(cap)];
+      if (srcHid) score += 90;
       var hf = G.hidden[f], ht = G.hidden[t];
       G.board[t] = G.board[f]; G.board[f] = 0;
       G.hidden[t] = 0; G.hidden[f] = 0;
@@ -1973,8 +2486,8 @@ footer a:hover { text-decoration: underline; }
     return best;
   }
 
-  // ---------- 線上對戰連線模組 (PeerJS WebRTC P2P) ----------
-  var ROOM_PREFIX = 'xq-p2p-v3-';
+  // ---------- 線上對戰連線模組（含邀請連結與自動翻轉棋盤） ----------
+  var ROOM_PREFIX = 'xq-p2p-v5-';
   var Net = {
     peer: null,
     conn: null,
@@ -2002,50 +2515,110 @@ footer a:hover { text-decoration: underline; }
       return s;
     },
 
-    bindConn: function (conn, mySide) {
+    inviteUrl: function () {
+      if (!this.roomCode) return '';
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        return location.origin + location.pathname + '?room=' + this.roomCode;
+      }
+      return this.roomCode;
+    },
+
+    applyAutoFlip: function () {
+      var shouldFlip = (G.mode === 'online' && !isBanqiMode() && G.mySide === X.BLACK);
+      renderer.setFlipped(shouldFlip);
+      $('btnFlip').classList.toggle('active', renderer.flipped);
+    },
+
+    bindConn: function (conn, isHost) {
       var self = this;
       self.conn = conn;
-      G.mySide = mySide;
+      G.isHost = isHost;
+      G.mySide = isHost ? X.RED : X.BLACK;
 
       conn.on('open', function () {
         self.connected = true;
-        var label = mySide === X.RED ? '紅方（先手）' : '黑方（後手）';
-        self.setBadge('已連線！你是' + label, 'ok');
-        if (mySide === X.RED) {
-          newGame();
-          conn.send({
-            type: 'init',
-            timeControl: G.timeControl,
-            variant: G.variant,
-            board: Array.from(G.board),
-            hidden: Array.from(G.hidden)
-          });
-          updateStatus('連線成功！' + (isJieqi() ? '揭棋開局，' : '') + '輪到你（紅方）先手。', '');
+        G.hostStartsFirst = true;
+        if (isHost) {
+          startOnlineRoundAsHost(true);
+        } else {
+          self.setBadge('已連線，正在同步棋盤…', 'ok');
         }
       });
 
       conn.on('data', function (msg) {
         if (!msg || typeof msg !== 'object') return;
         if (msg.type === 'init') {
+          hideReqBanner();
           if (msg.timeControl && TIME_CONTROLS[msg.timeControl]) {
             G.timeControl = msg.timeControl;
-            syncTimeControlUI();
+            syncLianqiRuleUI();
+    syncTimeControlUI();
           }
-          if (msg.variant === 'standard' || msg.variant === 'jieqi') {
+          if (['standard', 'jieqi', 'banqi', 'lianqi'].indexOf(msg.variant) >= 0) {
             G.variant = msg.variant;
-            syncVariantUI();
           }
+          if (msg.lianqiRule === 'open' || msg.lianqiRule === 'blind') {
+            G.lianqiRule = msg.lianqiRule;
+          }
+          G.hostStartsFirst = (msg.hostStartsFirst !== false);
+          G.mySide = G.hostStartsFirst ? X.BLACK : X.RED;
+          syncVariantUI();
+          syncLianqiRuleUI();
           newGame({
             board: msg.board ? Int8Array.from(msg.board) : null,
             hidden: msg.hidden ? Uint8Array.from(msg.hidden) : null
           });
-          updateStatus('連線成功！' + (isJieqi() ? '揭棋開局，' : '') + '等待紅方先手…', '');
-        } else if (msg.type === 'move' && G.mode === 'online' && !G.over && !G.busy && G.side !== G.mySide) {
-          if (msg.clock) {
-            G.clock[1] = msg.clock[1];
-            G.clock['-1'] = msg.clock['-1'];
+          self.applyAutoFlip();
+          var guestFirst = !G.hostStartsFirst;
+          var gLabel = isBanqiMode()
+            ? (guestFirst ? '先手（翻首子定色）' : '後手（等待對方翻首子）')
+            : (G.mySide === X.RED ? '紅方（先手）' : '黑方（後手，已自動翻轉棋盤）');
+          self.setBadge('已連線！你是' + gLabel, 'ok');
+          updateStatus(guestFirst ? ('開局！' + startHintText()) : '開局！等待對方先手…', '');
+        } else if (msg.type === 'undoReq' && G.mode === 'online' && !isBanqiMode() && G.history.length > 0) {
+          showReqBanner('undo', '對方請求悔棋（退回一步），是否同意？');
+          updateStatus('對方請求悔棋…', 'hint');
+        } else if (msg.type === 'undoRes' && G.mode === 'online') {
+          if (msg.accept) {
+            undoOneStepLocal();
+            updateStatus('對方已同意悔棋！', 'hint');
+          } else {
+            updateStatus('對方拒絕了悔棋請求。', '');
           }
+        } else if (msg.type === 'drawReq' && G.mode === 'online' && !G.over) {
+          showReqBanner('draw', '對方提出和棋，是否同意？');
+          updateStatus('對方提出和棋…', 'hint');
+        } else if (msg.type === 'drawRes' && G.mode === 'online') {
+          if (msg.accept) {
+            endGame('和棋', '雙方協議和棋。', null);
+          } else {
+            updateStatus('對方婉拒了和棋提議，對局繼續。', '');
+          }
+        } else if (msg.type === 'resign' && G.mode === 'online' && !G.over) {
+          var loserSide = msg.loser;
+          var winSide = -loserSide;
+          endGame(sideName(winSide) + '勝', sideName(loserSide) + '認輸，' + sideName(winSide) + '獲勝！', winSide === G.mySide);
+        } else if (msg.type === 'rematchReq' && G.mode === 'online') {
+          showReqBanner('rematch', '對方邀請再來一局（將自動交換先手），要繼續嗎？');
+          updateStatus('對方邀請再來一局…', 'hint');
+        } else if (msg.type === 'rematchRes' && G.mode === 'online') {
+          if (msg.accept) {
+            if (G.isHost) startOnlineRoundAsHost(!G.hostStartsFirst);
+          } else {
+            updateStatus('對方暫時不續戰。', '');
+          }
+        } else if (msg.type === 'move' && G.mode === 'online' && !isBanqiMode() && !G.over && !G.busy && G.side !== G.mySide) {
+          if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
           doMove(msg.from, msg.to, true);
+        } else if (msg.type === 'bflip' && G.mode === 'online' && isBanqiMode() && !G.over && !G.busy) {
+          if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
+          doBanqiFlip(msg.sq, true);
+        } else if (msg.type === 'bmove' && G.mode === 'online' && isBanqiMode() && !G.over && !G.busy) {
+          if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
+          doBanqiMove(msg.from, msg.to, true);
+        } else if (msg.type === 'endChain' && G.mode === 'online' && isLianqi() && !G.over) {
+          if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
+          endBanqiChain(true);
         } else if (msg.type === 'timeout' && G.mode === 'online' && !G.over) {
           var loser = msg.loser;
           G.clock[String(loser)] = 0;
@@ -2084,12 +2657,12 @@ footer a:hover { text-decoration: underline; }
       peer.on('open', function () {
         $('roomCodeText').textContent = code;
         $('roomBox').style.display = 'flex';
-        self.setBadge('房間已建立，等待友人輸入房號加入…', 'wait');
+        self.setBadge('房間已建立，複製邀請連結傳給友人即可開戰！', 'wait');
       });
 
       peer.on('connection', function (conn) {
         if (self.connected) { conn.close(); return; }
-        self.bindConn(conn, X.RED);
+        self.bindConn(conn, true);
       });
 
       peer.on('error', function (err) {
@@ -2100,14 +2673,8 @@ footer a:hover { text-decoration: underline; }
     joinRoom: function (rawCode) {
       var self = this;
       var code = (rawCode || '').trim().toUpperCase();
-      if (!code) {
-        self.setBadge('請先輸入 6 碼房號', 'err');
-        return;
-      }
-      if (typeof global.Peer === 'undefined') {
-        self.setBadge('PeerJS 載入失敗，請檢查網路', 'err');
-        return;
-      }
+      if (!code) { self.setBadge('請先輸入 6 碼房號', 'err'); return; }
+      if (typeof global.Peer === 'undefined') { self.setBadge('PeerJS 載入失敗，請檢查網路', 'err'); return; }
       self.cleanup();
       self.roomCode = code;
       self.setBadge('正在連線至房間 ' + code + '…', 'wait');
@@ -2117,7 +2684,7 @@ footer a:hover { text-decoration: underline; }
 
       peer.on('open', function () {
         var conn = peer.connect(ROOM_PREFIX + code, { reliable: true });
-        self.bindConn(conn, X.BLACK);
+        self.bindConn(conn, false);
       });
 
       peer.on('error', function (err) {
@@ -2125,30 +2692,320 @@ footer a:hover { text-decoration: underline; }
       });
     },
 
-    sendMove: function (from, to) {
+    send: function (payload) {
       if (this.conn && this.connected) {
-        this.conn.send({
-          type: 'move',
-          from: from,
-          to: to,
-          clock: { 1: G.clock[1], '-1': G.clock['-1'] }
-        });
+        payload.clock = { 1: G.clock[1], '-1': G.clock['-1'] };
+        this.conn.send(payload);
       }
     },
 
+    sendMove: function (from, to) { this.send({ type: 'move', from: from, to: to }); },
     sendTimeout: function (loserSide) {
-      if (this.conn && this.connected) {
-        this.conn.send({ type: 'timeout', loser: loserSide });
-      }
+      if (this.conn && this.connected) this.conn.send({ type: 'timeout', loser: loserSide });
     }
   };
+
+  
+  // ---------- 線上對戰互動：開局/換先、悔棋、提和、認輸、再來一局 ----------
+  function showReqBanner(kind, msg) {
+    G.pendingReq = kind;
+    $('reqMsg').textContent = msg;
+    $('reqBanner').style.display = 'flex';
+  }
+  function hideReqBanner() {
+    G.pendingReq = null;
+    $('reqBanner').style.display = 'none';
+  }
+
+  function startOnlineRoundAsHost(hostFirst) {
+    G.hostStartsFirst = !!hostFirst;
+    G.mySide = G.hostStartsFirst ? X.RED : X.BLACK;
+    hideReqBanner();
+    newGame();
+    Net.applyAutoFlip();
+    var label = isBanqiMode()
+      ? (G.hostStartsFirst ? '先手（翻首子定色）' : '後手（等待對方翻首子）')
+      : (G.mySide === X.RED ? '紅方（先手）' : '黑方（後手，已自動翻轉棋盤）');
+    Net.setBadge('已連線！你是' + label, 'ok');
+    Net.conn.send({
+      type: 'init',
+      timeControl: G.timeControl,
+      variant: G.variant,
+      lianqiRule: G.lianqiRule,
+      hostStartsFirst: G.hostStartsFirst,
+      board: Array.from(G.board),
+      hidden: Array.from(G.hidden)
+    });
+    updateStatus(G.hostStartsFirst ? ('開局！' + startHintText()) : '開局！等待對方先手…', '');
+  }
+
+  function undoOneStepLocal() {
+    if (!G.history.length || isBanqiMode()) return;
+    var h = G.history.pop();
+    var key = posKey();
+    if (G.positions[key]) G.positions[key]--;
+    G.board[h.from] = G.board[h.to];
+    G.board[h.to] = h.captured;
+    if (isJieqi()) { G.hidden[h.from] = h.wasHidden ? 1 : 0; G.hidden[h.to] = h.capWasHidden ? 1 : 0; }
+    if (h.captured !== 0) {
+      var arr = G.captured[String(X.sideOf(h.captured))];
+      arr.pop();
+    }
+    G.side = h.side;
+    G.over = false;
+    G.selected = -1;
+    G.targets = [];
+    hideOverlay();
+    refresh();
+  }
+
+  // ---------- 暗棋 / 連棋對局流程 ----------
+  function isMyBanqiTurn() {
+    if (G.mode === 'pvp') return true;
+    if (G.mode === 'ai') return G.banqiTurnPlayer === 1;
+    if (G.mode === 'online') {
+      if (!Net.connected) return false;
+      var iAmFirst = G.isHost ? G.hostStartsFirst : !G.hostStartsFirst;
+      return iAmFirst ? G.banqiTurnPlayer === 1 : G.banqiTurnPlayer === 2;
+    }
+    return false;
+  }
+
+  function finishBanqiTurn(applyIncForSide) {
+    var tc = getTC();
+    if (tc.baseMs > 0 && tc.incMs > 0 && G.history.length > 1 && applyIncForSide) {
+      G.clock[String(applyIncForSide)] += tc.incMs;
+    }
+    G.chainSq = -1;
+    G.chainCount = 0;
+    $('btnEndChain').style.display = 'none';
+    G.banqiTurnPlayer = G.banqiTurnPlayer === 1 ? 2 : 1;
+    G.side = -G.side;
+    G.lastTick = Date.now();
+    updateClock();
+    refresh();
+    checkBanqiEndOrAI();
+  }
+
+  function endBanqiChain(isRemote) {
+    if (!isLianqi() || G.chainSq < 0 || G.over) return;
+    if (G.mode === 'online' && !isRemote) Net.send({ type: 'endChain' });
+    updateStatus(sideName(G.side) + '結束連吃，換對方。', '');
+    finishBanqiTurn(G.side);
+  }
+
+  function checkBanqiEndOrAI() {
+    if (G.over) return;
+    if (G.banqiAssigned) {
+      var rCnt = BQ.countPieces(G.board, X.RED);
+      var bCnt = BQ.countPieces(G.board, X.BLACK);
+      if (rCnt === 0 || bCnt === 0) {
+        var winner = rCnt > 0 ? X.RED : X.BLACK;
+        var won = G.mode === 'online' ? winner === G.mySide : (G.mode === 'ai' ? winner === G.humanSide : null);
+        endGame(sideName(winner) + '勝', '對方全軍覆沒，' + sideName(winner) + '獲勝！', won);
+        return;
+      }
+      if (!BQ.hasAnyAction(G.board, G.hidden, G.side)) {
+        var w2 = -G.side;
+        var won2 = G.mode === 'online' ? w2 === G.mySide : (G.mode === 'ai' ? w2 === G.humanSide : null);
+        endGame(sideName(w2) + '勝', sideName(G.side) + '無子可翻也無路可走，' + sideName(w2) + '獲勝！', won2);
+        return;
+      }
+    }
+    if (G.mode === 'ai' && G.banqiTurnPlayer === 2 && !G.over) {
+      scheduleBanqiAI();
+    }
+  }
+
+  function doBanqiFlip(sq, isRemote) {
+    var piece = G.board[sq];
+    if (piece === 0 || !G.hidden[sq]) return;
+    if (G.mode === 'online' && !isRemote) Net.send({ type: 'bflip', sq: sq });
+
+    G.hidden[sq] = 0;
+    var pSide = X.sideOf(piece);
+    if (!G.banqiAssigned) {
+      G.banqiAssigned = true;
+      G.side = pSide;
+      if (G.mode === 'ai') G.humanSide = pSide;
+      if (G.mode === 'online') {
+        var iAmFirst = G.isHost ? G.hostStartsFirst : !G.hostStartsFirst;
+        G.mySide = iAmFirst ? pSide : -pSide;
+        Net.setBadge('已連線！你是' + sideName(G.mySide), 'ok');
+      }
+    }
+    var moverSide = G.side;
+    G.history.push({ from: sq, to: sq, captured: 0, side: moverSide, text: '翻【' + pieceName(piece) + '】', isFlip: true });
+    G.selected = -1;
+    G.targets = [];
+    G.busy = true;
+    refresh();
+
+    renderer.animateMove(sq, sq, piece, 240, true);
+    setTimeout(function () {
+      Sound.flip();
+      G.busy = false;
+      updateStatus('翻出【' + pieceName(piece) + '】！', 'hint');
+      finishBanqiTurn(moverSide);
+    }, 240);
+  }
+
+  function doBanqiMove(from, to, isRemote) {
+    var piece = G.board[from];
+    var cap = G.board[to];
+    var capWasHidden = !!(cap !== 0 && G.hidden[to]);
+    var moverSide = G.side;
+    if (G.mode === 'online' && !isRemote) Net.send({ type: 'bmove', from: from, to: to });
+
+    // 處理連棋「暗吃」的三種結果：撞到自己人 / 撞到吃不動的敵子(自爆) / 暗吃成功
+    if (capWasHidden) {
+      G.hidden[to] = 0; // 先翻開目標暗子
+      var sameSide = (X.sideOf(cap) === X.sideOf(piece));
+      var canEat = !sameSide && BQ.canCapture(piece, cap);
+
+      if (sameSide) {
+        // 結果 1：撞到自己人 -> 翻開留在原地，連吃結束
+        G.history.push({ from: from, to: to, captured: 0, side: moverSide, text: '暗撞己方【' + pieceName(cap) + '】' });
+        G.selected = -1; G.targets = []; G.busy = true;
+        refresh();
+        renderer.animateMove(to, to, cap, 240, true);
+        setTimeout(function () {
+          Sound.flip();
+          G.busy = false;
+          updateStatus('撞到自己人【' + pieceName(cap) + '】！連吃結束，換對方。', 'hint');
+          finishBanqiTurn(moverSide);
+        }, 240);
+        return;
+      }
+
+      if (!canEat) {
+        // 結果 2：暗吃失敗（對方較大或帥撞兵）-> 對方暗子翻開，我方攻擊子陣亡
+        G.board[from] = 0;
+        G.captured[String(X.sideOf(piece))].push({ piece: piece, capHidden: false, capturer: -moverSide });
+        G.history.push({ from: from, to: to, captured: piece, side: moverSide, text: pieceName(piece) + '暗撞' + pieceName(cap) + '陣亡' });
+        G.selected = -1; G.targets = []; G.busy = true;
+        refresh();
+        renderer.animateMove(to, to, cap, 260, true);
+        setTimeout(function () {
+          Sound.capture();
+          G.busy = false;
+          updateStatus('暗吃失敗！撞到【' + pieceName(cap) + '】，' + pieceName(piece) + '反遭擊殺！', 'check');
+          finishBanqiTurn(moverSide);
+        }, 260);
+        return;
+      }
+      // 結果 3：暗吃成功 -> 繼續往下執行吃子與連吃判定
+    }
+
+    G.board[to] = piece;
+    G.board[from] = 0;
+    if (cap !== 0) G.captured[String(X.sideOf(cap))].push({ piece: cap, capHidden: false, capturer: moverSide });
+    var label = cap !== 0
+      ? (pieceName(piece) + (capWasHidden ? '暗吃' : '吃') + pieceName(cap))
+      : (pieceName(piece) + '移動');
+    G.history.push({ from: from, to: to, captured: cap, side: moverSide, text: label });
+    G.selected = -1;
+    G.targets = [];
+    G.busy = true;
+    refresh();
+
+    renderer.animateMove(from, to, piece, 190, false);
+    setTimeout(function () {
+      if (cap !== 0) Sound.capture(); else Sound.move();
+      G.busy = false;
+
+      if (isLianqi() && cap !== 0) {
+        var rCnt = BQ.countPieces(G.board, X.RED);
+        var bCnt = BQ.countPieces(G.board, X.BLACK);
+        var allowBlind = (G.lianqiRule === 'blind');
+        var nextCaps = (rCnt > 0 && bCnt > 0) ? BQ.targetsFrom(G.board, G.hidden, to, true, allowBlind) : [];
+        if (nextCaps.length > 0) {
+          G.chainSq = to;
+          G.chainCount++;
+          G.selected = to;
+          G.targets = nextCaps;
+          refresh();
+          var prefix = capWasHidden ? ('暗吃【' + pieceName(cap) + '】成功！') : '';
+          updateStatus(prefix + '連吃第 ' + G.chainCount + ' 殺！可繼續吃子' + (allowBlind ? '（含金圈暗吃）' : '') + '或點「結束連吃」。', 'check');
+          if (isMyBanqiTurn()) $('btnEndChain').style.display = 'block';
+          if (G.mode === 'ai' && G.banqiTurnPlayer === 2) scheduleBanqiAI();
+          return;
+        }
+      }
+
+      updateStatus(cap !== 0 ? (pieceName(piece) + (capWasHidden ? '暗吃' : '吃掉') + pieceName(cap) + '！') : '', '');
+      finishBanqiTurn(moverSide);
+    }, 190);
+  }
+
+  function scheduleBanqiAI() {
+    G.busy = true;
+    $('thinking').classList.add('on');
+    updateStatus('電腦思考中…', 'thinking');
+    setTimeout(function () {
+      $('thinking').classList.remove('on');
+      G.busy = false;
+      if (G.over) return;
+      var act = BQ.pickAIMove(G.board, G.hidden, G.side, G.chainSq);
+      if (!act) return;
+      if (act.kind === 'flip') doBanqiFlip(act.sq, false);
+      else if (act.kind === 'move') doBanqiMove(act.from, act.to, false);
+      else if (act.kind === 'endChain') endBanqiChain(false);
+    }, 320);
+  }
+
+  function onBanqiPick(sq) {
+    if (G.over || G.busy) return;
+    if (!isMyBanqiTurn()) {
+      updateStatus(G.mode === 'online' && !Net.connected ? '請先建立或加入房間才能開始對戰。' : '請等待對方操作…', '');
+      return;
+    }
+
+    if (G.chainSq >= 0) {
+      if (G.targets.indexOf(sq) >= 0) {
+        $('btnEndChain').style.display = 'none';
+        doBanqiMove(G.chainSq, sq, false);
+      } else {
+        updateStatus('連吃狀態中：請點擊可追擊的目標，或點「結束連吃」。', 'hint');
+      }
+      return;
+    }
+
+    var p = G.board[sq];
+    if (G.selected >= 0 && G.targets.indexOf(sq) >= 0) {
+      doBanqiMove(G.selected, sq, false);
+      return;
+    }
+
+    if (p !== 0 && G.hidden[sq]) {
+      Sound.init();
+      doBanqiFlip(sq, false);
+      return;
+    }
+
+    if (G.banqiAssigned && p !== 0 && !G.hidden[sq] && X.sideOf(p) === G.side) {
+      G.selected = sq;
+      G.targets = BQ.targetsFrom(G.board, G.hidden, sq, false);
+      Sound.init();
+      Sound.tone(520, 0.05, 'sine', 0.07);
+      refresh();
+      if (!G.targets.length) updateStatus('該子目前無路可走。', '');
+      return;
+    }
+
+    if (G.selected >= 0) {
+      G.selected = -1;
+      G.targets = [];
+      refresh();
+    }
+  }
 
   var renderer, boardWrap;
 
   // ---------- 工具 ----------
   function posKey() {
     var s = '';
-    for (var i = 0; i < 90; i++) s += String.fromCharCode(G.board[i] + 8 + (G.hidden[i] ? 32 : 0));
+    for (var i = 0; i < G.board.length; i++) s += String.fromCharCode(G.board[i] + 8 + (G.hidden[i] ? 32 : 0));
     return s + (G.side > 0 ? 'r' : 'b');
   }
   function sideName(s) { return s === X.RED ? '紅方' : '黑方'; }
@@ -2170,11 +3027,16 @@ footer a:hover { text-decoration: underline; }
 
   function updateTurn() {
     var dot = $('turnDot'), t = $('turnText');
+    if (isBanqiMode() && !G.banqiAssigned) {
+      dot.className = 'turn-dot red';
+      t.textContent = G.over ? '對局結束' : '先手翻子定色';
+      return;
+    }
     dot.className = 'turn-dot ' + (G.side === X.RED ? 'red' : 'black');
     var who = sideName(G.side);
     if (G.mode === 'ai') who += G.side === G.humanSide ? '（你）' : '（電腦）';
     else if (G.mode === 'online' && Net.connected) who += G.side === G.mySide ? '（你）' : '（對方）';
-    t.textContent = G.over ? '對局結束' : who + '走棋';
+    t.textContent = G.over ? '對局結束' : (G.chainSq >= 0 ? who + '連吃中' : who + '走棋');
   }
 
   function fmtTime(ms, isCountdown) {
@@ -2219,13 +3081,22 @@ footer a:hover { text-decoration: underline; }
   }
 
   function updateCaptured() {
+    var viewerSide = G.mode === 'online' ? G.mySide : (G.mode === 'ai' ? G.humanSide : 0);
     [['capRed', -1], ['capBlack', 1]].forEach(function (pair) {
       var el = $(pair[0]), arr = G.captured[String(pair[1])];
       el.innerHTML = '';
-      arr.forEach(function (p) {
+      arr.forEach(function (item) {
+        var p = typeof item === 'number' ? item : item.piece;
+        var isSecret = !G.over && isJieqi() && item.capHidden && (viewerSide === 0 || item.capturer !== viewerSide);
         var s = document.createElement('span');
-        s.className = 'cap-piece ' + (p > 0 ? 'r' : 'b');
-        s.textContent = X.GLYPH[X.typeOf(p)][p > 0 ? 0 : 1];
+        if (isSecret) {
+          s.className = 'cap-piece mystery';
+          s.textContent = '暗';
+          s.title = '被吃掉的暗子（保密中）';
+        } else {
+          s.className = 'cap-piece ' + (p > 0 ? 'r' : 'b');
+          s.textContent = X.GLYPH[X.typeOf(p)][p > 0 ? 0 : 1];
+        }
         el.appendChild(s);
       });
       if (!arr.length) el.innerHTML = '<span class="cap-empty">—</span>';
@@ -2233,9 +3104,9 @@ footer a:hover { text-decoration: underline; }
   }
 
   function updateEval() {
-    if (isJieqi()) {
+    if (isSpecialVariant()) {
       $('evalFill').style.width = '50%';
-      $('evalText').textContent = '揭棋保密中';
+      $('evalText').textContent = variantLabel() + '保密中';
       return;
     }
     var raw = AI.evaluate(G.board);
@@ -2247,26 +3118,38 @@ footer a:hover { text-decoration: underline; }
   }
 
   function refresh() {
+    renderer.isBanqi = isBanqiMode();
     renderer.board = G.board;
-    renderer.hidden = isJieqi() ? G.hidden : null;
+    renderer.hidden = isSpecialVariant() ? G.hidden : null;
     renderer.selected = G.selected;
     renderer.targets = G.targets;
     var last = G.history[G.history.length - 1];
     renderer.lastMove = last ? { from: last.from, to: last.to } : null;
-    renderer.checkSq = X.inCheck(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi()) ? X.findKing(G.board, G.side) : -1;
+    renderer.checkSq = isBanqiMode() ? -1 : (X.inCheck(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi()) ? X.findKing(G.board, G.side) : -1);
     updateTurn();
     updateMoveList();
     updateCaptured();
     updateEval();
-    $('btnUndo').disabled = G.history.length === 0 || G.busy || G.mode === 'online';
-    $('btnHint').disabled = G.busy || G.over || G.mode === 'online' || isJieqi();
+    $('btnUndo').disabled = G.history.length === 0 || G.busy || isBanqiMode() || (G.mode === 'online' && !Net.connected);
+    $('btnHint').disabled = G.busy || G.over || G.mode === 'online' || isSpecialVariant();
+    $('btnDraw').disabled = G.over || G.mode !== 'online' || !Net.connected;
+    $('btnResign').disabled = G.over || (G.mode === 'online' && !Net.connected);
   }
 
   // ---------- 对局流程 ----------
   function newGame(customInit) {
+    G.banqiAssigned = false;
+    G.banqiTurnPlayer = 1;
+    G.chainSq = -1;
+    G.chainCount = 0;
+    $('btnEndChain').style.display = 'none';
     if (customInit && customInit.board) {
       G.board = customInit.board;
-      G.hidden = customInit.hidden || new Uint8Array(90);
+      G.hidden = customInit.hidden || new Uint8Array(customInit.board.length);
+    } else if (isBanqiMode()) {
+      var bq = BQ.createStart();
+      G.board = bq.board;
+      G.hidden = bq.hidden;
     } else if (isJieqi()) {
       var jq = X.createJieqiStart();
       G.board = jq.board;
@@ -2275,6 +3158,9 @@ footer a:hover { text-decoration: underline; }
       G.board = Int8Array.from(X.START);
       G.hidden = new Uint8Array(90);
     }
+    renderer.isBanqi = isBanqiMode();
+    renderer._bg = null;
+    fitBoard();
     G.side = X.RED;
     G.history = [];
     G.captured = { 1: [], '-1': [] };
@@ -2290,8 +3176,8 @@ footer a:hover { text-decoration: underline; }
     hideOverlay();
     updateClock();
     refresh();
-    updateStatus(G.variant === 'jieqi' ? '揭棋開局！點擊暗子走棋即翻開。' : '新局開始，紅先。', '');
-    if (G.mode === 'ai' && G.side !== G.humanSide) scheduleAI();
+    updateStatus(startHintText(), '');
+    if (!isBanqiMode() && G.mode === 'ai' && G.side !== G.humanSide) scheduleAI();
   }
 
   function endGame(title, text, humanWon) {
@@ -2325,15 +3211,9 @@ footer a:hover { text-decoration: underline; }
 
     G.board[to] = piece;
     G.board[from] = 0;
-    if (isJieqi()) {
-      G.hidden[from] = 0;
-      G.hidden[to] = 0; // 落子即翻開明子
-    }
-    if (cap !== 0) G.captured[String(X.sideOf(cap))].push(cap);
-    G.history.push({
-      from: from, to: to, captured: cap, side: mover, text: text,
-      wasHidden: wasHidden, capWasHidden: capWasHidden
-    });
+    if (isJieqi()) { G.hidden[from] = 0; G.hidden[to] = 0; }
+    if (cap !== 0) G.captured[String(X.sideOf(cap))].push({ piece: cap, capHidden: !!(isJieqi() && capWasHidden), capturer: mover });
+    G.history.push({ from: from, to: to, captured: cap, side: mover, text: text, wasHidden: wasHidden, capWasHidden: capWasHidden });
     G.selected = -1;
     G.targets = [];
     G.side = -G.side;
@@ -2358,27 +3238,44 @@ footer a:hover { text-decoration: underline; }
 
     var legal = X.legalMoves(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi());
     var checked = X.inCheck(G.board, G.side, isJieqi() ? G.hidden : null, isJieqi());
+    var lastH = G.history[G.history.length - 1];
+    if (lastH) lastH.gaveCheck = checked;
 
     if (legal.length === 0) {
       var winner = -G.side;
       var reason = checked ? '絕殺' : '困斃（無子可動）';
       G.busy = false;
       endGame(sideName(winner) + '勝', reason + '，' + sideName(winner) + '獲勝！',
-        G.mode === 'ai' ? winner === G.humanSide : null);
+        G.mode === 'ai' ? winner === G.humanSide : (G.mode === 'online' ? winner === G.mySide : null));
       return;
     }
 
     if (G.positions[key] >= 3) {
       G.busy = false;
+      // 揭棋規則：若循環中一方每步都在將軍（長將），該方判負；否則判和
+      if (isJieqi() && G.history.length >= 4) {
+        var mover = -G.side;
+        var perpCheck = true;
+        for (var ci = G.history.length - 1; ci >= Math.max(0, G.history.length - 5); ci--) {
+          if (G.history[ci].side === mover && !G.history[ci].gaveCheck) { perpCheck = false; break; }
+        }
+        if (perpCheck) {
+          var wPerp = -mover;
+          endGame(sideName(wPerp) + '勝', sideName(mover) + '長將判負，' + sideName(wPerp) + '獲勝！',
+            G.mode === 'ai' ? wPerp === G.humanSide : (G.mode === 'online' ? wPerp === G.mySide : null));
+          return;
+        }
+      }
       endGame('和棋', '同一局面出現三次，判和。', null);
       return;
     }
-    // 六十回合内无吃子判和
+    // 揭棋：連續 80 半回合（40 回合）無吃子判和；標準象棋：120 半回合（60 回合）
+    var idleLimit = isJieqi() ? 80 : 120;
     var idle = 0;
     for (var i = G.history.length - 1; i >= 0 && G.history[i].captured === 0; i--) idle++;
-    if (idle >= 120) {
+    if (idle >= idleLimit) {
       G.busy = false;
-      endGame('和棋', '連續 60 回合無吃子，判和。', null);
+      endGame('和棋', '連續 ' + (idleLimit / 2) + ' 回合無吃子，判和。', null);
       return;
     }
 
@@ -2391,12 +3288,21 @@ footer a:hover { text-decoration: underline; }
     } else {
       var msg = '';
       if (revealedPiece) msg += '翻出【' + pieceName(revealedPiece) + '】';
-      if (revealedCap) msg += (msg ? '，' : '') + '吃掉暗子【' + pieceName(revealedCap) + '】！';
-      else if (cap !== 0) msg += (msg ? '，吃子！' : '吃子！');
+      if (revealedCap) {
+        var viewerSide = G.mode === 'online' ? G.mySide : (G.mode === 'ai' ? G.humanSide : 0);
+        var moverSide = -G.side;
+        if (viewerSide !== 0 && moverSide === viewerSide) {
+          msg += (msg ? '，' : '') + '吃掉對方暗子【' + pieceName(revealedCap) + '】！';
+        } else {
+          msg += (msg ? '，' : '') + '吃掉一枚暗子！';
+        }
+      } else if (cap !== 0) {
+        msg += (msg ? '，吃子！' : '吃子！');
+      }
       updateStatus(msg, revealedPiece ? 'hint' : '');
     }
 
-    if (G.mode === 'ai' && G.side !== G.humanSide) scheduleAI();
+    if (!isBanqiMode() && G.mode === 'ai' && G.side !== G.humanSide) scheduleAI();
   }
 
   function scheduleAI() {
@@ -2411,24 +3317,27 @@ footer a:hover { text-decoration: underline; }
       } else {
         var lv = AI.LEVELS[G.level];
         mv = AI.bookMove(G.board, G.side, G.history.length);
-        if (!mv) {
-          info = AI.think(G.board, G.side, lv);
-          mv = info.move;
-        }
+        if (!mv) { info = AI.think(G.board, G.side, lv); mv = info.move; }
       }
       $('thinking').classList.remove('on');
       if (!mv) { G.busy = false; return; }
       if (info) {
         $('aiInfo').textContent = '深度 ' + info.depth + ' · ' + (info.nodes / 1000).toFixed(0) + 'k 節點 · ' + info.ms + 'ms';
       } else {
-        $('aiInfo').textContent = isJieqi() ? '揭棋模式' : '開局庫';
+        $('aiInfo').textContent = isSpecialVariant() ? variantLabel() : '開局庫';
       }
       doMove(X.moveFrom(mv), X.moveTo(mv));
     }, 40);
   }
 
   function undo() {
-    if (G.busy || !G.history.length) return;
+    if (G.busy || !G.history.length || isBanqiMode()) return;
+    if (G.mode === 'online') {
+      if (!Net.connected) return;
+      Net.send({ type: 'undoReq' });
+      updateStatus('已向對方請求悔棋，等待同意…', 'hint');
+      return;
+    }
     var steps = (G.mode === 'ai' && G.history.length >= 2) ? 2 : 1;
     // 若最后一手是人走的（AI 还没回应），只退一步
     if (G.mode === 'ai' && G.history[G.history.length - 1].side === G.humanSide) steps = 1;
@@ -2473,6 +3382,7 @@ footer a:hover { text-decoration: underline; }
 
   // ---------- 输入 ----------
   function onPick(sq) {
+    if (isBanqiMode()) { onBanqiPick(sq); return; }
     if (G.over || G.busy) return;
     if (G.mode === 'ai' && G.side !== G.humanSide) return;
     if (G.mode === 'online' && (!Net.connected || G.side !== G.mySide)) {
@@ -2560,9 +3470,68 @@ footer a:hover { text-decoration: underline; }
       if (sq >= 0) { e.preventDefault(); onPick(sq); }
     }, { passive: false });
 
-    $('btnNew').addEventListener('click', newGame);
+    function triggerNewOrRematch() {
+      if (G.mode === 'online' && Net.connected) {
+        hideOverlay();
+        Net.send({ type: 'rematchReq' });
+        updateStatus('已邀請對方再來一局（將自動交換先手），等待對方同意…', 'hint');
+      } else {
+        newGame();
+      }
+    }
+    $('btnNew').addEventListener('click', triggerNewOrRematch);
     $('btnUndo').addEventListener('click', undo);
     $('btnHint').addEventListener('click', hint);
+    $('btnDraw').addEventListener('click', function () {
+      if (G.over || G.mode !== 'online' || !Net.connected) return;
+      Net.send({ type: 'drawReq' });
+      updateStatus('已向對方提出和棋，等待回應…', 'hint');
+    });
+    var resignTimer = null;
+    $('btnResign').addEventListener('click', function () {
+      if (G.over || (G.mode === 'online' && !Net.connected)) return;
+      var btn = $('btnResign');
+      if (!btn.classList.contains('confirming')) {
+        btn.classList.add('confirming');
+        btn.textContent = '確認認輸？';
+        clearTimeout(resignTimer);
+        resignTimer = setTimeout(function () {
+          btn.classList.remove('confirming');
+          btn.textContent = '認輸';
+        }, 3000);
+        return;
+      }
+      clearTimeout(resignTimer);
+      btn.classList.remove('confirming');
+      btn.textContent = '認輸';
+      var loser = G.mode === 'online' ? G.mySide : (G.mode === 'ai' ? G.humanSide : G.side);
+      var winner = -loser;
+      if (G.mode === 'online') Net.send({ type: 'resign', loser: loser });
+      endGame(sideName(winner) + '勝', sideName(loser) + '認輸，' + sideName(winner) + '獲勝！', false);
+    });
+    $('btnReqYes').addEventListener('click', function () {
+      var k = G.pendingReq;
+      hideReqBanner();
+      if (!k || !Net.connected) return;
+      if (k === 'undo') {
+        Net.send({ type: 'undoRes', accept: true });
+        undoOneStepLocal();
+        updateStatus('已同意對方悔棋。', 'hint');
+      } else if (k === 'draw') {
+        Net.send({ type: 'drawRes', accept: true });
+        endGame('和棋', '雙方協議和棋。', null);
+      } else if (k === 'rematch') {
+        Net.send({ type: 'rematchRes', accept: true });
+        if (G.isHost) startOnlineRoundAsHost(!G.hostStartsFirst);
+      }
+    });
+    $('btnReqNo').addEventListener('click', function () {
+      var k = G.pendingReq;
+      hideReqBanner();
+      if (!k || !Net.connected) return;
+      Net.send({ type: k + 'Res', accept: false });
+      updateStatus('已拒絕對方請求。', '');
+    });
     $('btnFlip').addEventListener('click', function () {
       renderer.setFlipped(!renderer.flipped);
       this.classList.toggle('active', renderer.flipped);
@@ -2573,12 +3542,19 @@ footer a:hover { text-decoration: underline; }
       this.querySelector('span').textContent = Sound.enabled ? '音效開' : '音效關';
       if (Sound.enabled) { Sound.init(); Sound.move(); }
     });
-    $('btnAgain').addEventListener('click', newGame);
+    $('btnAgain').addEventListener('click', triggerNewOrRematch);
     $('overlayClose').addEventListener('click', hideOverlay);
 
+    var VARIANT_TIPS = {
+      standard: '',
+      jieqi: '<b>揭棋規則：</b>除帥／將外 30 子隨機暗放，依「初始位置」走法移動並翻開；<b>仕／士可出九宮</b>、<b>相／象可過河</b>；被吃的暗子僅吃方可見；長將判負、40 回合無吃子判和。',
+      banqi: '<b>暗棋規則（4×8 半盤）：</b>32 子全暗放，首翻決定紅黑。階級：帥＞仕＞相＞俥＞傌＞炮＞兵，<b>兵可吃帥</b>，<b>炮須隔一子飛吃</b>。',
+      lianqi: '<b>連棋規則（暗棋連吃）：</b>依台灣暗棋規則，且<b>吃掉敵子後若新位置還能繼續吃子，可連續追擊連吃</b>！也可隨時點「結束連吃」換對手。'
+    };
+
     function syncModeUI() {
-      $('sideRow').style.display = G.mode === 'ai' ? '' : 'none';
-      $('levelRow').style.display = (G.mode === 'ai' && !isJieqi()) ? '' : 'none';
+      $('sideRow').style.display = (G.mode === 'ai' && !isBanqiMode()) ? '' : 'none';
+      $('levelRow').style.display = (G.mode === 'ai' && !isSpecialVariant()) ? '' : 'none';
       $('onlinePanel').style.display = G.mode === 'online' ? 'flex' : 'none';
     }
     function syncVariantUI() {
@@ -2586,7 +3562,15 @@ footer a:hover { text-decoration: underline; }
       g.querySelectorAll('button').forEach(function (b) {
         b.classList.toggle('active', b.dataset.value === G.variant);
       });
-      $('jieqiTip').style.display = isJieqi() ? 'block' : 'none';
+      $('lianqiRow').style.display = isLianqi() ? '' : 'none';
+      var tip = VARIANT_TIPS[G.variant] || '';
+      if (isLianqi()) {
+        tip = G.lianqiRule === 'blind'
+          ? '<b>連棋（可暗吃）：</b>吃子後可繼續連吃敵明子，或點擊<b>金圈暗子</b>試吃！吃得動繼續連殺，撞到較大敵子會反遭擊殺，撞到自己人則翻開並結束連吃。'
+          : '<b>連棋（只能明吃）：</b>吃掉敵子後若新位置還能吃已翻開的敵方明子，可連續追擊連吃！也可隨時點「結束連吃」換對手。';
+      }
+      $('variantTip').innerHTML = tip;
+      $('variantTip').style.display = tip ? 'block' : 'none';
       syncModeUI();
     }
     function syncTimeControlUI() {
@@ -2606,17 +3590,56 @@ footer a:hover { text-decoration: underline; }
       syncVariantUI();
       newGame();
     });
+    function syncLianqiRuleUI() {
+      var g = $('lianqiRuleSel');
+      g.querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.value === G.lianqiRule);
+      });
+    }
+    bindSeg('lianqiRuleSel', function (v) {
+      G.lianqiRule = v;
+      syncVariantUI();
+      newGame();
+    });
     bindSeg('timeSel', function (v) {
       G.timeControl = v;
       newGame();
     });
     $('btnCreateRoom').addEventListener('click', function () { Net.createRoom(); });
     $('btnJoinRoom').addEventListener('click', function () { Net.joinRoom($('roomInput').value); });
+    $('btnEndChain').addEventListener('click', function () { endBanqiChain(false); });
+    $('btnCopyLink').addEventListener('click', function () {
+      var url = Net.inviteUrl();
+      if (!url) return;
+      var btn = $('btnCopyLink');
+      var done = function () {
+        btn.textContent = (location.protocol === 'file:' ? '已複製房號 ✓' : '已複製邀請連結 ✓');
+        setTimeout(function () { btn.textContent = '一鍵複製邀請連結'; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(done);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = url; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
     $('roomInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') Net.joinRoom($('roomInput').value);
     });
     syncVariantUI();
+    syncLianqiRuleUI();
     syncTimeControlUI();
+
+    // 偵測網址 ?room=XXXXXX 自動帶入房號並連線
+    var params = new URLSearchParams(location.search);
+    var autoRoom = (params.get('room') || '').trim().toUpperCase();
+    if (autoRoom) {
+      $('roomInput').value = autoRoom;
+      setTimeout(function () { Net.joinRoom(autoRoom); }, 300);
+    }
     bindSeg('sideSel', function (v) {
       G.humanSide = v === 'red' ? X.RED : X.BLACK;
       renderer.setFlipped(G.humanSide === X.BLACK);
@@ -2634,6 +3657,9 @@ footer a:hover { text-decoration: underline; }
     });
 
     global.addEventListener('resize', function () { fitBoard(); });
+    if (typeof global.ResizeObserver !== 'undefined') {
+      new global.ResizeObserver(function () { fitBoard(); }).observe(boardWrap);
+    }
 
     // 西洋棋計時器（每 100ms 更新，支援倒數加秒與超時判負）
     setInterval(function () {
@@ -2651,9 +3677,7 @@ footer a:hover { text-decoration: underline; }
         if (G.clock[k] <= 0) {
           var loser = G.side;
           var winner = -loser;
-          if (G.mode === 'online' && loser === G.mySide) {
-            Net.sendTimeout(loser);
-          }
+          if (G.mode === 'online' && loser === G.mySide) Net.sendTimeout(loser);
           var humanWon = G.mode === 'ai' ? winner === G.humanSide : (G.mode === 'online' ? winner === G.mySide : null);
           endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', humanWon);
         }
