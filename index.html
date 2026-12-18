@@ -916,6 +916,133 @@ footer a:hover { text-decoration: underline; }
   backdrop-filter: blur(10px);
 }
 
+
+/* ---------- v8: 自定義殘局（單機擺盤工具箱） ---------- */
+#endgamePanel {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.eg-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.eg-tools .btn {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.eg-select {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.eg-select:focus { border-color: var(--gold); }
+.eg-select option { background: #1e1813; color: var(--text); }
+
+.palette-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 2px 0 -4px;
+  display: flex;
+  justify-content: space-between;
+}
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.pal-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  cursor: pointer;
+  font-family: "DFKai-SB", "BiauKai", "Kaiti TC", "Noto Serif TC", serif;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.pal-btn .p-char {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pal-btn.red .p-char { color: #f06a5c; }
+.pal-btn.black .p-char { color: #dce4ec; }
+.pal-btn .p-cnt {
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.pal-btn.active {
+  border-color: var(--gold);
+  background: rgba(217, 164, 65, 0.24);
+  box-shadow: 0 0 10px rgba(217, 164, 65, 0.28);
+}
+.pal-btn.exhausted {
+  opacity: 0.36;
+}
+.pal-btn.eraser {
+  font-family: inherit;
+  grid-column: span 1;
+}
+.pal-btn.eraser .p-char {
+  font-size: 12px;
+  color: var(--gold-soft);
+}
+.eg-fen-row {
+  display: flex;
+  gap: 5px;
+}
+.eg-fen-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  padding: 5px 8px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  outline: none;
+}
+.eg-fen-input:focus { border-color: var(--gold); color: var(--text); }
+.eg-badge {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(217, 164, 65, 0.12);
+  border: 1px solid rgba(217, 164, 65, 0.45);
+  font-size: 12px;
+  color: var(--gold-soft);
+}
+.eg-badge button {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--panel-line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
 </style>
 </head>
 <body>
@@ -936,7 +1063,7 @@ footer a:hover { text-decoration: underline; }
 
     <!-- 左欄：對局設定與線上房間 -->
     <aside class="panel-left">
-      <div class="card">
+      <div class="card" id="settingsCard">
         <h2>對局設定</h2>
         <div class="row">
           <label>玩法</label>
@@ -1014,6 +1141,61 @@ footer a:hover { text-decoration: underline; }
         </div>
 
         <div id="variantTip" style="display:none"></div>
+        <button class="btn" id="btnOpenEndgame" style="width:100%;margin-top:8px">自定義殘局（單機擺盤）</button>
+        <div class="eg-badge" id="egActiveBadge">
+          <span>自定義殘局模式</span>
+          <div style="display:flex;gap:4px">
+            <button id="btnReEditEg">重擺</button>
+            <button id="btnExitEg">回滿盤</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- v8: 自定義殘局擺盤工具箱 -->
+      <div class="card" id="endgamePanel">
+        <h2>殘局擺盤（單機）<em>點擊棋盤擺放 / 右鍵移除</em></h2>
+        <select class="eg-select" id="egPresetSel">
+          <option value="">— 載入經典殘局範例 —</option>
+          <option value="rook_vs_adv">單車巧勝單士（基本殺法）</option>
+          <option value="double_rook">雙車錯殺（連將絕殺）</option>
+          <option value="horse_cannon">馬後炮絕殺（實戰經典）</option>
+        </select>
+        <div class="eg-tools">
+          <button class="btn" id="btnEgClear">清空（留雙王）</button>
+          <button class="btn" id="btnEgFull">載入滿盤</button>
+        </div>
+
+        <div class="palette-label"><span>紅方棋子</span><span>上限內可點選擺放</span></div>
+        <div class="palette-grid" id="palRed"></div>
+
+        <div class="palette-label"><span>黑方棋子</span><span>點「擦除」或右鍵刪子</span></div>
+        <div class="palette-grid" id="palBlack"></div>
+
+        <div class="row" style="margin-top:4px">
+          <label>先手</label>
+          <div class="seg" id="egFirstSel">
+            <button data-value="red" class="active">紅先</button>
+            <button data-value="black">黑先</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>對弈</label>
+          <div class="seg" id="egPlayModeSel">
+            <button data-value="ai" class="active">人機解局</button>
+            <button data-value="pvp">同機演練</button>
+          </div>
+        </div>
+
+        <div class="eg-fen-row">
+          <input class="eg-fen-input" id="egFenInput" placeholder="FEN 盤面碼（可貼上匯入）">
+          <button class="btn" id="btnEgLoadFen" style="padding:5px 8px;font-size:11.5px">匯入</button>
+          <button class="btn" id="btnEgCopyFen" style="padding:5px 8px;font-size:11.5px">複製</button>
+        </div>
+
+        <div class="eg-tools" style="margin-top:2px">
+          <button class="btn primary" id="btnEgStart">開始殘局對弈</button>
+          <button class="btn" id="btnEgCancel">取消返回</button>
+        </div>
       </div>
     </aside>
 
@@ -2453,6 +2635,8 @@ footer a:hover { text-decoration: underline; }
     lianqiRule: 'open',  // 'open' (只能明吃) | 'blind' (可暗吃)
     hostStartsFirst: true,
     pendingReq: null,    // 'undo' | 'draw' | 'rematch'
+    editingEndgame: false,
+    customEndgame: null, // { board: Int8Array(90), side: 1|-1 }
     timeControl: '10+5',
     level: 'normal',
     history: [],         // {from,to,captured,side,text}
@@ -2737,6 +2921,318 @@ footer a:hover { text-decoration: underline; }
   };
 
   
+  
+  // ---------- v8: 自定義殘局（單機擺盤、合法位置檢查、經典範例與 FEN） ----------
+  var PIECE_LIMIT = { 1: 1, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 5 };
+  var RED_ELEPHANT_SQ = [47, 51, 63, 67, 71, 83, 87];
+  var BLK_ELEPHANT_SQ = [2, 6, 18, 22, 26, 38, 42];
+  var RED_ADVISOR_SQ  = [66, 68, 76, 84, 86];
+  var BLK_ADVISOR_SQ  = [3, 5, 13, 21, 23];
+
+  var EG_PRESETS = {
+    rook_vs_adv: {
+      name: '單車巧勝單士',
+      side: X.RED,
+      fen: '4k4/4a4/9/9/9/9/9/9/4R4/4K4 w'
+    },
+    double_rook: {
+      name: '雙車錯殺',
+      side: X.RED,
+      fen: '3k5/4a4/3a5/9/9/9/9/9/1R2R4/4K4 w'
+    },
+    horse_cannon: {
+      name: '馬後炮絕殺',
+      side: X.RED,
+      fen: '3k5/4a4/3a5/9/4N4/9/9/4C4/9/4K4 w'
+    }
+  };
+
+  var EG = {
+    tool: 5, // 正數=紅子, 負數=黑子, 0=擦除
+    firstSide: X.RED,
+    playMode: 'ai',
+    backupBoard: null,
+    backupVariant: 'standard',
+    backupMode: 'online',
+
+    countType: function (board, p) {
+      var n = 0;
+      for (var i = 0; i < 90; i++) if (board[i] === p) n++;
+      return n;
+    },
+
+    canPlace: function (sq, p) {
+      if (p === 0) return { ok: true };
+      var side = X.sideOf(p), t = X.typeOf(p);
+      var r = X.row(sq), c = X.col(sq);
+      if (t === X.KING) {
+        var inPal = c >= 3 && c <= 5 && (side === X.RED ? (r >= 7 && r <= 9) : (r >= 0 && r <= 2));
+        return inPal ? { ok: true } : { ok: false, msg: (side === X.RED ? '紅帥' : '黑將') + '只能擺在己方九宮格內。' };
+      }
+      if (t === X.ADVISOR) {
+        var listA = side === X.RED ? RED_ADVISOR_SQ : BLK_ADVISOR_SQ;
+        return listA.indexOf(sq) >= 0 ? { ok: true } : { ok: false, msg: (side === X.RED ? '紅仕' : '黑士') + '只能擺在己方九宮的 5 個斜點上。' };
+      }
+      if (t === X.ELEPHANT) {
+        var listE = side === X.RED ? RED_ELEPHANT_SQ : BLK_ELEPHANT_SQ;
+        return listE.indexOf(sq) >= 0 ? { ok: true } : { ok: false, msg: (side === X.RED ? '紅相' : '黑象') + '只能擺在己方半場的 7 個合法象位。' };
+      }
+      if (t === X.PAWN) {
+        if (side === X.RED) {
+          if (r >= 7) return { ok: false, msg: '紅兵不能擺在己方底線三排。' };
+          if (r >= 5 && (c % 2 !== 0)) return { ok: false, msg: '未過河的紅兵只能擺在 1、3、5、7、9 路。' };
+        } else {
+          if (r <= 2) return { ok: false, msg: '黑卒不能擺在己方底線三排。' };
+          if (r <= 4 && (c % 2 !== 0)) return { ok: false, msg: '未過河的黑卒只能擺在 1、3、5、7、9 路。' };
+        }
+      }
+      return { ok: true };
+    },
+
+    boardToFen: function (board, side) {
+      var map = { 1: 'K', 2: 'A', 3: 'B', 4: 'N', 5: 'R', 6: 'C', 7: 'P' };
+      var rows = [];
+      for (var r = 0; r < 10; r++) {
+        var s = '', empty = 0;
+        for (var c = 0; c < 9; c++) {
+          var p = board[X.sq(r, c)];
+          if (p === 0) { empty++; }
+          else {
+            if (empty) { s += empty; empty = 0; }
+            var ch = map[X.typeOf(p)];
+            s += p > 0 ? ch : ch.toLowerCase();
+          }
+        }
+        if (empty) s += empty;
+        rows.push(s);
+      }
+      return rows.join('/') + ' ' + (side === X.RED ? 'w' : 'b');
+    },
+
+    fenToBoard: function (fen) {
+      var parts = (fen || '').trim().split(/\s+/);
+      var rows = (parts[0] || '').split('/');
+      if (rows.length !== 10) return null;
+      var rev = { k: 1, a: 2, b: 3, e: 3, n: 4, h: 4, r: 5, c: 6, p: 7 };
+      var board = new Int8Array(90);
+      for (var r = 0; r < 10; r++) {
+        var c = 0;
+        for (var i = 0; i < rows[r].length; i++) {
+          var ch = rows[r][i];
+          if (ch >= '1' && ch <= '9') { c += parseInt(ch, 10); }
+          else {
+            var t = rev[ch.toLowerCase()];
+            if (!t || c >= 9) return null;
+            board[X.sq(r, c)] = (ch === ch.toUpperCase()) ? t : -t;
+            c++;
+          }
+        }
+        if (c !== 9) return null;
+      }
+      var side = (parts[1] && parts[1].toLowerCase() === 'b') ? X.BLACK : X.RED;
+      return { board: board, side: side };
+    },
+
+    renderPalette: function () {
+      var self = this;
+      function build(containerId, side) {
+        var el = $(containerId);
+        el.innerHTML = '';
+        [1, 2, 3, 4, 5, 6, 7].forEach(function (t) {
+          var p = side * t;
+          var used = self.countType(G.board, p);
+          var left = PIECE_LIMIT[t] - used;
+          var b = document.createElement('button');
+          b.className = 'pal-btn ' + (side > 0 ? 'red' : 'black') + (self.tool === p ? ' active' : '') + (left <= 0 && t !== 1 ? ' exhausted' : '');
+          b.innerHTML = '<span class="p-char">' + X.GLYPH[t][side > 0 ? 0 : 1] + '</span><span class="p-cnt">' + (t === 1 ? (used ? '移動' : '剩1') : ('剩' + Math.max(0, left))) + '</span>';
+          b.addEventListener('click', function () {
+            self.tool = p;
+            self.renderPalette();
+            updateStatus('已選取【' + pieceName(p) + '】，請點擊棋盤交叉點擺放。', '');
+          });
+          el.appendChild(b);
+        });
+        if (side < 0) {
+          var er = document.createElement('button');
+          er.className = 'pal-btn eraser' + (self.tool === 0 ? ' active' : '');
+          er.innerHTML = '<span class="p-char">擦除</span><span class="p-cnt">刪子</span>';
+          er.addEventListener('click', function () {
+            self.tool = 0;
+            self.renderPalette();
+            updateStatus('擦除模式：點擊棋盤上的棋子即可移除。', '');
+          });
+          el.appendChild(er);
+        }
+      }
+      build('palRed', X.RED);
+      build('palBlack', X.BLACK);
+      $('egFenInput').value = self.boardToFen(G.board, self.firstSide);
+    },
+
+    open: function () {
+      if (G.mode === 'online' && Net.connected) Net.cleanup();
+      this.backupBoard = Int8Array.from(G.board);
+      this.backupVariant = G.variant;
+      this.backupMode = G.mode;
+
+      G.variant = 'standard';
+      G.mode = (this.playMode === 'pvp') ? 'pvp' : 'ai';
+      G.editingEndgame = true;
+      G.over = false;
+      G.busy = false;
+      G.selected = -1;
+      G.targets = [];
+      G.history = [];
+      G.captured = { 1: [], '-1': [] };
+      G.hidden = new Uint8Array(90);
+
+      if (G.customEndgame) {
+        G.board = Int8Array.from(G.customEndgame.board);
+        this.firstSide = G.customEndgame.side;
+      } else if (this.backupVariant !== 'standard') {
+        G.board = new Int8Array(90);
+        G.board[X.sq(0, 4)] = -X.KING;
+        G.board[X.sq(9, 4)] = X.KING;
+      }
+
+      renderer.isBanqi = false;
+      renderer.hidden = null;
+      renderer._bg = null;
+      fitBoard();
+
+      $('settingsCard').style.display = 'none';
+      $('endgamePanel').style.display = 'flex';
+      $('egFirstSel').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', (b.dataset.value === 'red') === (EG.firstSide === X.RED));
+      });
+      $('egPlayModeSel').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.value === EG.playMode);
+      });
+      this.renderPalette();
+      refresh();
+      updateStatus('殘局擺盤中：從左側點選棋子後點棋盤擺放，右鍵可快速刪子。', 'hint');
+    },
+
+    onBoardClick: function (sq, forceErase) {
+      var p = forceErase ? 0 : this.tool;
+      if (p === 0) {
+        if (G.board[sq] !== 0) {
+          G.board[sq] = 0;
+          Sound.init(); Sound.tone(300, 0.05, 'sine', 0.07);
+          this.renderPalette();
+          refresh();
+        }
+        return;
+      }
+
+      // 若點到已擺著相同棋子的位置 -> 直接移除（方便快速調整）
+      if (G.board[sq] === p) {
+        G.board[sq] = 0;
+        Sound.init(); Sound.tone(300, 0.05, 'sine', 0.07);
+        this.renderPalette();
+        refresh();
+        return;
+      }
+
+      var chk = this.canPlace(sq, p);
+      if (!chk.ok) {
+        updateStatus(chk.msg, 'check');
+        return;
+      }
+
+      var t = X.typeOf(p);
+      if (t === X.KING) {
+        // 帥/將：自動移走舊位置
+        for (var i = 0; i < 90; i++) if (G.board[i] === p) G.board[i] = 0;
+      } else {
+        var used = this.countType(G.board, p);
+        if (used >= PIECE_LIMIT[t]) {
+          updateStatus('【' + pieceName(p) + '】已達上限（' + PIECE_LIMIT[t] + ' 枚），請先擦除再擺放。', 'check');
+          return;
+        }
+      }
+
+      G.board[sq] = p;
+      Sound.init(); Sound.move();
+      this.renderPalette();
+      refresh();
+    },
+
+    validateAndStart: function () {
+      var rk = X.findKing(G.board, X.RED);
+      var bk = X.findKing(G.board, X.BLACK);
+      if (rk < 0 || bk < 0) {
+        updateStatus('棋盤上必須同時有「紅帥」與「黑將」才能開始！', 'check');
+        return;
+      }
+      // 檢查白臉將
+      if (X.col(rk) === X.col(bk)) {
+        var blocked = false;
+        var col = X.col(rk);
+        for (var r = X.row(bk) + 1; r < X.row(rk); r++) {
+          if (G.board[X.sq(r, col)] !== 0) { blocked = true; break; }
+        }
+        if (!blocked) {
+          updateStatus('紅帥與黑將不能直接照面（白臉將），請調整位置！', 'check');
+          return;
+        }
+      }
+      // 檢查輪走方的對手是否已被將軍（若一開始就能吃掉對方王屬非法殘局）
+      if (X.inCheck(G.board, -this.firstSide)) {
+        updateStatus('輪到' + sideName(this.firstSide) + '先走時，' + sideName(-this.firstSide) + '不能已經處於被將軍狀態！', 'check');
+        return;
+      }
+      var legal = X.legalMoves(G.board, this.firstSide);
+      if (legal.length === 0) {
+        updateStatus(sideName(this.firstSide) + '一開局就無路可走（已將死／困斃），請調整盤面！', 'check');
+        return;
+      }
+
+      G.editingEndgame = false;
+      G.customEndgame = {
+        board: Int8Array.from(G.board),
+        side: this.firstSide
+      };
+      G.variant = 'standard';
+      G.mode = this.playMode;
+      G.humanSide = this.firstSide; // 人機解局預設由玩家執先手
+
+      $('endgamePanel').style.display = 'none';
+      $('settingsCard').style.display = '';
+      syncVariantUI();
+      $('modeSel').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.value === G.mode);
+      });
+      $('sideSel').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', (b.dataset.value === 'red') === (G.humanSide === X.RED));
+      });
+      renderer.setFlipped(G.mode === 'ai' && G.humanSide === X.BLACK);
+      $('btnFlip').classList.toggle('active', renderer.flipped);
+      $('egActiveBadge').style.display = 'flex';
+      newGame();
+      updateStatus('自定義殘局開始！' + sideName(G.side) + '先走。', 'hint');
+    },
+
+    cancel: function () {
+      G.editingEndgame = false;
+      $('endgamePanel').style.display = 'none';
+      $('settingsCard').style.display = '';
+      G.variant = this.backupVariant;
+      G.mode = this.backupMode;
+      syncVariantUI();
+      $('modeSel').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.value === G.mode);
+      });
+      if (this.backupBoard && this.backupBoard.length === G.board.length) {
+        G.board = this.backupBoard;
+        refresh();
+      } else {
+        newGame();
+      }
+      updateStatus('已取消擺盤。', '');
+    }
+  };
+
   // ---------- 線上對戰互動：開局/換先、悔棋、提和、認輸、再來一局 ----------
   function showReqBanner(kind, msg) {
     G.pendingReq = kind;
@@ -3015,12 +3511,20 @@ footer a:hover { text-decoration: underline; }
     }
 
     if (G.banqiAssigned && p !== 0 && !G.hidden[sq] && X.sideOf(p) === G.side) {
+      if (G.selected === sq) {
+        G.selected = -1;
+        G.targets = [];
+        refresh();
+        return;
+      }
+      var allowBlind = isLianqi() && G.lianqiRule === 'blind';
       G.selected = sq;
-      G.targets = BQ.targetsFrom(G.board, G.hidden, sq, false);
+      G.targets = BQ.targetsFrom(G.board, G.hidden, sq, false, allowBlind);
       Sound.init();
       Sound.tone(520, 0.05, 'sine', 0.07);
       refresh();
       if (!G.targets.length) updateStatus('該子目前無路可走。', '');
+      else if (allowBlind) updateStatus('已選子：點紅圈吃明子、點金圈直接暗吃（再點己子取消選取）。', '');
       return;
     }
 
@@ -3185,6 +3689,9 @@ footer a:hover { text-decoration: underline; }
       var jq = X.createJieqiStart();
       G.board = jq.board;
       G.hidden = jq.hidden;
+    } else if (G.customEndgame && G.mode !== 'online') {
+      G.board = Int8Array.from(G.customEndgame.board);
+      G.hidden = new Uint8Array(90);
     } else {
       G.board = Int8Array.from(X.START);
       G.hidden = new Uint8Array(90);
@@ -3192,7 +3699,7 @@ footer a:hover { text-decoration: underline; }
     renderer.isBanqi = isBanqiMode();
     renderer._bg = null;
     fitBoard();
-    G.side = X.RED;
+    G.side = (G.customEndgame && !isSpecialVariant() && G.mode !== 'online') ? G.customEndgame.side : X.RED;
     G.history = [];
     G.captured = { 1: [], '-1': [] };
     G.positions = {};
@@ -3486,7 +3993,15 @@ footer a:hover { text-decoration: underline; }
       Sound.init();
       var pt = canvasPoint(e);
       var sq = renderer.hitTest(pt.x, pt.y);
-      if (sq >= 0) onPick(sq);
+      if (sq < 0) return;
+      if (G.editingEndgame) {
+        EG.onBoardClick(sq, e.button === 2);
+        return;
+      }
+      if (e.button === 0) onPick(sq);
+    });
+    cv.addEventListener('contextmenu', function (e) {
+      if (G.editingEndgame) e.preventDefault();
     });
     cv.addEventListener('mousemove', function (e) {
       var pt = canvasPoint(e);
@@ -3498,7 +4013,7 @@ footer a:hover { text-decoration: underline; }
       Sound.init();
       var pt = canvasPoint(e);
       var sq = renderer.hitTest(pt.x, pt.y);
-      if (sq >= 0) { e.preventDefault(); onPick(sq); }
+      if (sq >= 0) { e.preventDefault(); if (G.editingEndgame) EG.onBoardClick(sq, false); else onPick(sq); }
     }, { passive: false });
 
     function triggerNewOrRematch() {
@@ -3597,7 +4112,7 @@ footer a:hover { text-decoration: underline; }
       var tip = VARIANT_TIPS[G.variant] || '';
       if (isLianqi()) {
         tip = G.lianqiRule === 'blind'
-          ? '<b>連棋（可暗吃）：</b>吃子後可繼續連吃敵明子，或點擊<b>金圈暗子</b>試吃！吃得動繼續連殺，撞到較大敵子會反遭擊殺，撞到自己人則翻開並結束連吃。'
+          ? '<b>連棋（可暗吃）：</b>點選己方明子後可直接點擊<b>金圈暗子</b>暗吃（不需先吃明子）！翻出吃得動的敵子即成功並可繼續連殺；撞到較大敵子反遭擊殺，撞到自己人則翻開換人。（未選子直接點暗子為一般翻牌）'
           : '<b>連棋（只能明吃）：</b>吃掉敵子後若新位置還能吃已翻開的敵方明子，可連續追擊連吃！也可隨時點「結束連吃」換對手。';
       }
       $('variantTip').innerHTML = tip;
@@ -3612,11 +4127,13 @@ footer a:hover { text-decoration: underline; }
     }
     bindSeg('modeSel', function (v) {
       if (G.mode === 'online' && v !== 'online') Net.cleanup();
+      if (v === 'online') { G.customEndgame = null; $('egActiveBadge').style.display = 'none'; }
       G.mode = v;
       syncModeUI();
       newGame();
     });
     bindSeg('variantSel', function (v) {
+      if (v !== 'standard') { G.customEndgame = null; $('egActiveBadge').style.display = 'none'; }
       G.variant = v;
       syncVariantUI();
       newGame();
@@ -3660,6 +4177,78 @@ footer a:hover { text-decoration: underline; }
     $('roomInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') Net.joinRoom($('roomInput').value);
     });
+    
+    // v8: 自定義殘局事件綁定
+    $('btnOpenEndgame').addEventListener('click', function () { EG.open(); });
+    $('btnReEditEg').addEventListener('click', function () { EG.open(); });
+    $('btnExitEg').addEventListener('click', function () {
+      G.customEndgame = null;
+      $('egActiveBadge').style.display = 'none';
+      newGame();
+      updateStatus('已切回標準滿盤。', '');
+    });
+    $('btnEgClear').addEventListener('click', function () {
+      G.board = new Int8Array(90);
+      G.board[X.sq(0, 4)] = -X.KING;
+      G.board[X.sq(9, 4)] = X.KING;
+      EG.renderPalette();
+      refresh();
+      updateStatus('已清空棋盤（保留紅帥與黑將）。', '');
+    });
+    $('btnEgFull').addEventListener('click', function () {
+      G.board = Int8Array.from(X.START);
+      EG.renderPalette();
+      refresh();
+      updateStatus('已載入標準滿盤，可點「擦除」或右鍵刪子。', '');
+    });
+    $('egPresetSel').addEventListener('change', function () {
+      var key = this.value;
+      if (!key || !EG_PRESETS[key]) return;
+      var preset = EG_PRESETS[key];
+      var parsed = EG.fenToBoard(preset.fen);
+      if (parsed) {
+        G.board = parsed.board;
+        EG.firstSide = parsed.side;
+        $('egFirstSel').querySelectorAll('button').forEach(function (b) {
+          b.classList.toggle('active', (b.dataset.value === 'red') === (EG.firstSide === X.RED));
+        });
+        EG.renderPalette();
+        refresh();
+        updateStatus('已載入經典殘局【' + preset.name + '】，可直接按「開始殘局對弈」或微調！', 'hint');
+      }
+      this.value = '';
+    });
+    bindSeg('egFirstSel', function (v) {
+      EG.firstSide = v === 'red' ? X.RED : X.BLACK;
+      $('egFenInput').value = EG.boardToFen(G.board, EG.firstSide);
+    });
+    bindSeg('egPlayModeSel', function (v) { EG.playMode = v; });
+    $('btnEgLoadFen').addEventListener('click', function () {
+      var parsed = EG.fenToBoard($('egFenInput').value);
+      if (!parsed) {
+        updateStatus('FEN 格式不正確，請確認為標準象棋 10 排 FEN。', 'check');
+        return;
+      }
+      G.board = parsed.board;
+      EG.firstSide = parsed.side;
+      $('egFirstSel').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', (b.dataset.value === 'red') === (EG.firstSide === X.RED));
+      });
+      EG.renderPalette();
+      refresh();
+      updateStatus('FEN 盤面匯入成功！', 'hint');
+    });
+    $('btnEgCopyFen').addEventListener('click', function () {
+      var fen = EG.boardToFen(G.board, EG.firstSide);
+      $('egFenInput').value = fen;
+      var btn = $('btnEgCopyFen');
+      var done = function () { btn.textContent = '已複製'; setTimeout(function () { btn.textContent = '複製'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(fen).then(done).catch(done);
+      else done();
+    });
+    $('btnEgStart').addEventListener('click', function () { EG.validateAndStart(); });
+    $('btnEgCancel').addEventListener('click', function () { EG.cancel(); });
+
     syncVariantUI();
     syncLianqiRuleUI();
     syncTimeControlUI();
@@ -3697,7 +4286,7 @@ footer a:hover { text-decoration: underline; }
       var now = Date.now();
       var dt = now - (G.lastTick || now);
       G.lastTick = now;
-      var active = !G.over && (G.mode !== 'online' || Net.connected) && G.history.length > 0;
+      var active = !G.over && !G.editingEndgame && (G.mode !== 'online' || Net.connected) && G.history.length > 0;
       if (!active) return;
 
       var tc = getTC();
