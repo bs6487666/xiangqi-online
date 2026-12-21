@@ -134,7 +134,10 @@ header {
 #board {
   border-radius: 10px;
   box-shadow: var(--shadow), 0 0 0 1px rgba(226, 196, 140, 0.18);
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* 状态条 */
@@ -463,20 +466,15 @@ footer {
 footer a { color: rgba(217, 164, 65, 0.75); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
 
-/* ---------- 响应式 ---------- */
-@media (max-width: 940px) {
-  .main { grid-template-columns: 1fr; }
-  .side { order: 2; }
-  #boardWrap { height: min(66vh, 560px); }
-  .cards-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-}
-
-@media (max-width: 620px) {
-  .app { padding: 16px 12px 30px; }
-  .titles h1 { font-size: 22px; letter-spacing: 3px; }
-  .cards-2 { grid-template-columns: 1fr; }
-  #boardWrap { height: 60vh; min-height: 320px; }
-  .row > label { width: 36px; }
+/* 舊版 940px / 620px 斷點已統一整合至文末 >=1024px 與 <=1023px / <=600px 規則 */
+/* 手機專用元素預設隱藏（僅 <=1023px 顯示，不影響電腦版三欄排版） */
+.header-mob-controls,
+.mob-clockbar,
+.mob-actions,
+.mob-room-bar,
+.mob-drawer-head,
+.drawer-backdrop {
+  display: none;
 }
 
 
@@ -845,52 +843,549 @@ footer a:hover { text-decoration: underline; }
   }
 }
 
-/* 平板與手機版（< 1024px）自動改為單欄順暢捲動 */
+/* 平板與手機版（<= 1023px）：首屏一屏可玩 + 抽屜式設定/棋譜 + 同屏殘局擺盤 */
 @media (max-width: 1023px) {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .app {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    max-width: 100%;
+    padding: max(6px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  /* 精簡單行 Header */
+  header {
+    flex: none;
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+  }
   .header-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    min-width: 0;
+  }
+  .seal {
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
+    border-radius: 7px;
+  }
+  .titles {
+    min-width: 0;
+  }
+  .titles h1 {
+    font-size: 17px;
+    letter-spacing: 2px;
+    white-space: nowrap;
+    line-height: 1.15;
+  }
+  .titles p {
+    margin: 1px 0 0;
+    font-size: 10.5px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .header-credit {
     display: none;
   }
+  .header-mob-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+  }
+  .mob-top-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 9px;
+    border: 1px solid rgba(226, 196, 140, 0.22);
+    background: rgba(255, 250, 240, 0.06);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mob-top-btn:active { background: rgba(217, 164, 65, 0.22); }
+  .mob-top-btn.active {
+    border-color: var(--gold);
+    background: rgba(217, 164, 65, 0.20);
+    color: var(--gold-soft);
+  }
+  .mob-top-btn.icon-only {
+    width: 34px;
+    padding: 0;
+    font-size: 15px;
+  }
+  .mob-top-btn.off { opacity: 0.48; }
+  .mob-net-pip {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #7d7366;
+    display: none;
+  }
+  .mob-net-pip.wait { display: inline-block; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+  .mob-net-pip.ok { display: inline-block; background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .mob-net-pip.err { display: inline-block; background: var(--red); }
+
+  /* 等待對手時的精簡房號分享條 */
+  .mob-room-bar.show {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: none;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(217, 164, 65, 0.14);
+    border: 1px dashed rgba(217, 164, 65, 0.55);
+    font-size: 12px;
+    color: var(--gold-soft);
+  }
+  .mob-room-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .mob-room-info b {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #fff2d6;
+  }
+  .mob-room-copy {
+    flex: none;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(217, 164, 65, 0.65);
+    background: rgba(217, 164, 65, 0.25);
+    color: #fff2d6;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  body.eg-editing .mob-room-bar { display: none !important; }
+
+  /* 主容器佔滿剩餘高度 */
   .main {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 6px;
+    overflow: hidden;
   }
   .board-area {
-    order: 1;
-  }
-  .panel-right {
-    order: 2;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
   }
-  .panel-left {
-    order: 3;
+
+  /* 棋盤上方雙人計時條 */
+  .mob-clockbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 560px;
+    flex: none;
+  }
+  .mob-clock {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(226, 196, 140, 0.14);
+    font-size: 12px;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
   }
+  .mob-clock span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .mob-clock span i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .mob-clock.red span i { background: var(--red); }
+  .mob-clock.black span i { background: #cfd6dd; }
+  .mob-clock b {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+  .mob-clock.red b { color: var(--red-soft); }
+  .mob-clock.black b { color: #e2e8f0; }
+  .mob-clock.active.red {
+    border-color: rgba(212, 72, 59, 0.8);
+    background: rgba(212, 72, 59, 0.18);
+    box-shadow: 0 0 10px rgba(212, 72, 59, 0.22);
+  }
+  .mob-clock.active.black {
+    border-color: rgba(232, 197, 131, 0.78);
+    background: rgba(232, 197, 131, 0.14);
+    box-shadow: 0 0 10px rgba(232, 197, 131, 0.18);
+  }
+  .mob-clock.low b {
+    color: var(--red-soft);
+    animation: clockPulse 0.8s ease-in-out infinite;
+  }
+  .mob-tc-tag {
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(255, 249, 238, 0.05);
+    border: 1px solid rgba(226, 196, 140, 0.12);
+    border-radius: 7px;
+    padding: 4px 7px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 棋盤容器使用彈性剩餘空間（基於 100dvh，避免網址列跳動） */
   #boardWrap {
-    height: min(62vh, 520px);
-    min-height: 300px;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    overflow: hidden;
   }
-  .actions {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 7px;
+
+  /* 精簡狀態列 */
+  .statusbar {
+    flex: none;
+    width: 100%;
+    max-width: 560px;
+    padding: 6px 11px;
+    gap: 8px;
+    border-radius: 10px;
   }
-  #btnSound {
-    grid-column: span 3 !important;
+  #turnText { font-size: 12.5px; }
+  .status { font-size: 12px; }
+
+  /* 單排快捷操作列（觸控高度 >= 42px，含底部安全區） */
+  .mob-actions {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+    width: 100%;
+    max-width: 560px;
+    flex: none;
+  }
+  .mob-actions .btn {
+    min-height: 43px;
+    padding: 4px 2px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 9px;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mob-actions .btn:hover:not(:disabled) { transform: none; }
+  .mob-actions .btn.danger.confirming { font-size: 11px; }
+
+  /* 抽屜背景遮罩 */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 6, 4, 0.62);
+    backdrop-filter: blur(3px);
+    z-index: 40;
+  }
+  body.drawer-settings .drawer-backdrop,
+  body.drawer-moves .drawer-backdrop {
+    display: block;
+    animation: fade 0.18s ease;
+  }
+
+  /* 抽屜頂部標題列 */
+  .mob-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 10px 14px 9px;
+    margin: -12px -12px 10px;
+    background: #211a14;
+    border-bottom: 1px solid var(--panel-line);
+    border-radius: 16px 16px 0 0;
+  }
+  .mob-drawer-head::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(226, 196, 140, 0.28);
+  }
+  .mob-drawer-head strong {
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: var(--gold-soft);
+    padding-top: 4px;
+  }
+  .mob-drawer-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--panel-line);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  /* 設定 / 連線 Bottom Sheet 抽屜 */
+  .panel-left,
+  .panel-right {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 82dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 50;
+    padding: 12px 12px max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #241c16 0%, #19130f 100%);
+    border-top: 1px solid rgba(226, 196, 140, 0.30);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -16px 42px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transform: translateY(105%);
+    visibility: hidden;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s;
+  }
+  body.drawer-settings .panel-left {
+    transform: translateY(0);
+    visibility: visible;
+  }
+  body.drawer-moves .panel-right {
+    transform: translateY(0);
+    visibility: visible;
+  }
+  /* 棋譜抽屜內隱藏重複的操作卡片（快捷操作列已常駐棋盤下方） */
+  #actionsCard {
+    display: none;
   }
   #moveList {
-    max-height: 200px;
+    max-height: 36dvh;
+  }
+  footer {
+    display: none;
+  }
+
+  /* 自定義殘局擺盤：手機同屏顯示於棋盤正下方（不遮擋、不須捲動） */
+  body.eg-editing .mob-clockbar,
+  body.eg-editing .mob-actions {
+    display: none;
+  }
+  body.eg-editing .panel-left {
+    position: static;
+    transform: none;
+    visibility: visible;
+    flex: 0 0 auto;
+    max-height: 46dvh;
+    overflow-y: auto;
+    z-index: auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transition: none;
+  }
+  body.eg-editing .panel-left .mob-drawer-head {
+    display: none;
+  }
+  body.eg-editing #endgamePanel {
+    padding: 9px 10px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  body.eg-editing #endgamePanel h2 {
+    margin: 0;
+    font-size: 11.5px;
+  }
+  body.eg-editing #endgamePanel h2 em {
+    display: none;
+  }
+  body.eg-editing .eg-top-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 5px;
+    align-items: center;
+  }
+  body.eg-editing .eg-tools {
+    display: contents;
+  }
+  body.eg-editing .eg-tools .btn {
+    padding: 6px 7px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  body.eg-editing .palette-label {
+    font-size: 10.5px;
+    margin: 0 0 -2px;
+  }
+  body.eg-editing .palette-grid {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  body.eg-editing .pal-btn {
+    padding: 4px 1px 3px;
+    min-height: 40px;
+    border-radius: 7px;
+  }
+  body.eg-editing .pal-btn .p-char {
+    font-size: 16px;
+  }
+  body.eg-editing .pal-btn .p-cnt {
+    font-size: 9.5px;
+  }
+  body.eg-editing .pal-btn.eraser {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 6px;
+    min-height: 36px;
+    padding: 5px 10px;
+    border-color: rgba(232, 197, 131, 0.35);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  body.eg-editing .pal-btn.eraser .p-char {
+    font-size: 12.5px;
+  }
+  body.eg-editing .pal-btn.eraser .p-cnt {
+    margin-top: 0;
+    font-size: 11px;
+  }
+  body.eg-editing .pal-btn.eraser.active {
+    border-color: #f06a5c;
+    background: rgba(212, 72, 59, 0.28);
+    box-shadow: 0 0 12px rgba(212, 72, 59, 0.35);
+  }
+  body.eg-editing .pal-btn.eraser.active .p-char {
+    color: #ffd6d0;
+  }
+  body.eg-editing .eg-opts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  body.eg-editing .eg-opts-row .row {
+    margin: 0;
+    gap: 4px;
+  }
+  body.eg-editing .eg-opts-row .row > label {
+    width: auto;
+    font-size: 11px;
+  }
+  body.eg-editing .eg-opts-row .seg button {
+    font-size: 11px;
+    padding: 5px 2px;
+  }
+  body.eg-editing .eg-action-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 6px;
+    margin-top: 1px;
+  }
+  body.eg-editing .eg-action-row .btn {
+    padding: 8px 6px;
+    font-size: 12.5px;
   }
 }
 
+/* 窄手機（<= 600px，例如 360×800 / 390×844） */
+@media (max-width: 600px) {
+  .app {
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .titles h1 .title-sub {
+    display: none;
+  }
+  .titles p {
+    display: none;
+  }
+  .mob-top-btn {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .mob-top-btn.icon-only {
+    width: 32px;
+  }
+  .mob-clock {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+  .mob-clock b {
+    font-size: 14px;
+  }
+  .mob-actions {
+    gap: 4px;
+  }
+  .mob-actions .btn {
+    min-height: 42px;
+    font-size: 11.5px;
+  }
+}
+
+/* 超矮橫向螢幕保險：允許捲動以免內容被裁切 */
+@media (max-width: 1023px) and (max-height: 540px) {
+  html, body { overflow-y: auto; }
+  .app { height: auto; max-height: none; min-height: 100dvh; overflow: visible; }
+  #boardWrap { flex: none; height: 78dvh; min-height: 260px; }
+}
 
 /* ---------- 修正連吃與互動條浮動定位（防止觸發棋盤重繪閃爍） ---------- */
 .board-area {
@@ -915,9 +1410,53 @@ footer a:hover { text-decoration: underline; }
   z-index: 25;
   backdrop-filter: blur(10px);
 }
+@media (max-width: 1023px) {
+  /* 浮動在快捷列與狀態列正上方空白處，不遮擋棋盤且不改變 #boardWrap 高度 */
+  #btnEndChain {
+    bottom: 92px;
+    min-width: 0;
+    width: min(calc(100% - 20px), 320px);
+    padding: 8px 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  body.eg-editing #btnEndChain {
+    bottom: 42px;
+  }
+  /* 互動請求條浮動於頂部安全區內，避免蓋住黑方底線棋子 */
+  #reqBanner {
+    position: fixed;
+    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
+    left: 8px;
+    right: 8px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    padding: 8px 10px;
+    gap: 8px;
+    z-index: 35;
+  }
+  #reqBanner .req-msg {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  #reqBanner .req-btns {
+    gap: 6px;
+  }
+  #reqBanner button {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
 
 
 /* ---------- v8: 自定義殘局（單機擺盤工具箱） ---------- */
+.eg-top-row,
+.eg-opts-row,
+.eg-action-row {
+  display: contents;
+}
 #endgamePanel {
   display: none;
   flex-direction: column;
@@ -1052,17 +1591,37 @@ footer a:hover { text-decoration: underline; }
     <div class="header-left">
       <div class="seal">帥</div>
       <div class="titles">
-        <h1>中國象棋 · 線上對戰</h1>
+        <h1>中國象棋<span class="title-sub"> · 線上對戰</span></h1>
         <p>標準 × 揭棋 × 暗棋 × 連棋 · 西洋棋計時</p>
       </div>
     </div>
     <span class="header-credit">基於 j32ryc/xiangqi（MIT）· PeerJS P2P 連線</span>
+    <div class="header-mob-controls">
+      <button type="button" class="mob-top-btn" id="btnMobSettings" aria-label="開啟設定與線上連線">
+        <span class="mob-net-pip" id="mobNetPip"></span><span>設定</span>
+      </button>
+      <button type="button" class="mob-top-btn" id="btnMobMoves" aria-label="開啟棋譜與形勢">
+        <span>棋譜</span>
+      </button>
+      <button type="button" class="mob-top-btn icon-only" id="btnMobSound" aria-label="切換音效" title="切換音效">🔊</button>
+    </div>
   </header>
+
+  <div class="mob-room-bar" id="mobRoomBar">
+    <div class="mob-room-info"><span>等待對手 · 房號</span><b id="mobRoomCode">------</b></div>
+    <button type="button" class="mob-room-copy" id="btnMobCopyLink">複製連結</button>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
   <div class="main">
 
-    <!-- 左欄：對局設定與線上房間 -->
-    <aside class="panel-left">
+    <!-- 左欄：對局設定與線上房間（手機版收納為抽屜，殘局編輯時同屏顯示） -->
+    <aside class="panel-left" id="panelLeft">
+      <div class="mob-drawer-head">
+        <strong>對局設定與線上連線</strong>
+        <button type="button" class="mob-drawer-close" id="btnCloseSettings" aria-label="關閉設定抽屜">✕</button>
+      </div>
       <div class="card" id="settingsCard">
         <h2>對局設定</h2>
         <div class="row">
@@ -1154,15 +1713,17 @@ footer a:hover { text-decoration: underline; }
       <!-- v8: 自定義殘局擺盤工具箱 -->
       <div class="card" id="endgamePanel">
         <h2>殘局擺盤（單機）<em>點擊棋盤擺放 / 右鍵移除</em></h2>
-        <select class="eg-select" id="egPresetSel">
-          <option value="">— 載入經典殘局範例 —</option>
-          <option value="rook_vs_adv">單車巧勝單士（基本殺法）</option>
-          <option value="double_rook">雙車錯殺（連將絕殺）</option>
-          <option value="horse_cannon">馬後炮絕殺（實戰經典）</option>
-        </select>
-        <div class="eg-tools">
-          <button class="btn" id="btnEgClear">清空（留雙王）</button>
-          <button class="btn" id="btnEgFull">載入滿盤</button>
+        <div class="eg-top-row">
+          <select class="eg-select" id="egPresetSel">
+            <option value="">— 載入經典殘局範例 —</option>
+            <option value="rook_vs_adv">單車巧勝單士（基本殺法）</option>
+            <option value="double_rook">雙車錯殺（連將絕殺）</option>
+            <option value="horse_cannon">馬後炮絕殺（實戰經典）</option>
+          </select>
+          <div class="eg-tools">
+            <button class="btn" id="btnEgClear">清空（留雙王）</button>
+            <button class="btn" id="btnEgFull">載入滿盤</button>
+          </div>
         </div>
 
         <div class="palette-label"><span>紅方棋子</span><span>上限內可點選擺放</span></div>
@@ -1171,18 +1732,20 @@ footer a:hover { text-decoration: underline; }
         <div class="palette-label"><span>黑方棋子</span><span>點「擦除」或右鍵刪子</span></div>
         <div class="palette-grid" id="palBlack"></div>
 
-        <div class="row" style="margin-top:4px">
-          <label>先手</label>
-          <div class="seg" id="egFirstSel">
-            <button data-value="red" class="active">紅先</button>
-            <button data-value="black">黑先</button>
+        <div class="eg-opts-row">
+          <div class="row" style="margin-top:4px">
+            <label>先手</label>
+            <div class="seg" id="egFirstSel">
+              <button data-value="red" class="active">紅先</button>
+              <button data-value="black">黑先</button>
+            </div>
           </div>
-        </div>
-        <div class="row">
-          <label>對弈</label>
-          <div class="seg" id="egPlayModeSel">
-            <button data-value="ai" class="active">人機解局</button>
-            <button data-value="pvp">同機演練</button>
+          <div class="row">
+            <label>對弈</label>
+            <div class="seg" id="egPlayModeSel">
+              <button data-value="ai" class="active">人機解局</button>
+              <button data-value="pvp">同機演練</button>
+            </div>
           </div>
         </div>
 
@@ -1192,7 +1755,7 @@ footer a:hover { text-decoration: underline; }
           <button class="btn" id="btnEgCopyFen" style="padding:5px 8px;font-size:11.5px">複製</button>
         </div>
 
-        <div class="eg-tools" style="margin-top:2px">
+        <div class="eg-tools eg-action-row" style="margin-top:2px">
           <button class="btn primary" id="btnEgStart">開始殘局對弈</button>
           <button class="btn" id="btnEgCancel">取消返回</button>
         </div>
@@ -1201,6 +1764,11 @@ footer a:hover { text-decoration: underline; }
 
     <!-- 中欄：完整棋盤與狀態列 -->
     <div class="board-area">
+      <div class="mob-clockbar" id="mobClockBar">
+        <div class="mob-clock red" id="mobClockRedBox"><span><i></i>紅方</span><b id="mobTimeRed">10:00</b></div>
+        <span class="mob-tc-tag" id="mobTcTag">10+5</span>
+        <div class="mob-clock black" id="mobClockBlackBox"><span><i></i>黑方</span><b id="mobTimeBlack">10:00</b></div>
+      </div>
       <div id="boardWrap"><canvas id="board"></canvas></div>
       <div id="reqBanner"><span class="req-msg" id="reqMsg">對方請求悔棋</span><div class="req-btns"><button id="btnReqYes">同意</button><button id="btnReqNo">拒絕</button></div></div>
       <button id="btnEndChain">結束連吃（換對方回合）</button>
@@ -1210,10 +1778,22 @@ footer a:hover { text-decoration: underline; }
         <span class="status" id="status">請先建立或加入房間開始對戰。</span>
         <span class="dots" id="thinking"><i></i><i></i><i></i></span>
       </div>
+      <div class="mob-actions" id="mobActions">
+        <button type="button" class="btn primary" id="mBtnNew">新局</button>
+        <button type="button" class="btn" id="mBtnUndo">悔棋</button>
+        <button type="button" class="btn" id="mBtnHint">提示</button>
+        <button type="button" class="btn" id="mBtnFlip">翻轉</button>
+        <button type="button" class="btn" id="mBtnDraw">提和</button>
+        <button type="button" class="btn danger" id="mBtnResign">認輸</button>
+      </div>
     </div>
 
-    <!-- 右欄：計時、形勢、操作與可捲動棋譜 -->
-    <aside class="panel-right">
+    <!-- 右欄：計時、形勢、操作與可捲動棋譜（手機版收納為抽屜） -->
+    <aside class="panel-right" id="panelRight">
+      <div class="mob-drawer-head">
+        <strong>棋譜與形勢</strong>
+        <button type="button" class="mob-drawer-close" id="btnCloseMoves" aria-label="關閉棋譜抽屜">✕</button>
+      </div>
       <div class="card">
         <h2>計時與形勢 <em id="aiInfo"></em></h2>
         <div class="clocks">
@@ -1227,7 +1807,7 @@ footer a:hover { text-decoration: underline; }
         <div class="cap-line"><i>黑損</i><div class="cap-row" id="capBlack"></div></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="actionsCard">
         <h2>操作</h2>
         <div class="actions">
           <button class="btn primary" id="btnNew">新局</button>
@@ -1240,7 +1820,7 @@ footer a:hover { text-decoration: underline; }
         </div>
       </div>
 
-      <div class="card card-moves">
+      <div class="card card-moves" id="moveCard">
         <h2>棋譜 <em><span id="moveCount">0</span> 手</em></h2>
         <div id="moveList"></div>
       </div>
@@ -2712,6 +3292,8 @@ footer a:hover { text-decoration: underline; }
     setBadge: function (text, state) {
       $('netText').textContent = text;
       $('netDot').className = 'net-dot' + (state ? ' ' + state : '');
+      var mp = $('mobNetPip');
+      if (mp) mp.className = 'mob-net-pip' + (state ? ' ' + state : '');
     },
 
     cleanup: function () {
@@ -2720,6 +3302,7 @@ footer a:hover { text-decoration: underline; }
       if (this.conn) { try { this.conn.close(); } catch (e) {} this.conn = null; }
       if (this.peer) { try { this.peer.destroy(); } catch (e) {} this.peer = null; }
       $('roomBox').style.display = 'none';
+      if ($('mobRoomBar')) $('mobRoomBar').classList.remove('show');
       this.setBadge('尚未連線，請建立或加入房間', '');
     },
 
@@ -2753,6 +3336,8 @@ footer a:hover { text-decoration: underline; }
       conn.on('open', function () {
         self.connected = true;
         G.hostStartsFirst = true;
+        if ($('mobRoomBar')) $('mobRoomBar').classList.remove('show');
+        closeMobDrawers();
         if (isHost) {
           startOnlineRoundAsHost(true);
         } else {
@@ -2872,7 +3457,10 @@ footer a:hover { text-decoration: underline; }
       peer.on('open', function () {
         $('roomCodeText').textContent = code;
         $('roomBox').style.display = 'flex';
+        if ($('mobRoomCode')) $('mobRoomCode').textContent = code;
+        if ($('mobRoomBar')) $('mobRoomBar').classList.add('show');
         self.setBadge('房間已建立，複製邀請連結傳給友人即可開戰！', 'wait');
+        closeMobDrawers();
       });
 
       peer.on('connection', function (conn) {
@@ -3100,8 +3688,11 @@ footer a:hover { text-decoration: underline; }
       renderer._bg = null;
       fitBoard();
 
+      closeMobDrawers();
+      document.body.classList.add('eg-editing');
       $('settingsCard').style.display = 'none';
       $('endgamePanel').style.display = 'flex';
+      fitBoard();
       $('egFirstSel').querySelectorAll('button').forEach(function (b) {
         b.classList.toggle('active', (b.dataset.value === 'red') === (EG.firstSide === X.RED));
       });
@@ -3110,7 +3701,7 @@ footer a:hover { text-decoration: underline; }
       });
       this.renderPalette();
       refresh();
-      updateStatus('殘局擺盤中：從左側點選棋子後點棋盤擺放，右鍵可快速刪子。', 'hint');
+      updateStatus('殘局擺盤中：點選棋子後點棋盤擺放，點「擦除」或右鍵刪子。', 'hint');
     },
 
     onBoardClick: function (sq, forceErase) {
@@ -3197,6 +3788,7 @@ footer a:hover { text-decoration: underline; }
       G.mode = this.playMode;
       G.humanSide = this.firstSide; // 人機解局預設由玩家執先手
 
+      document.body.classList.remove('eg-editing');
       $('endgamePanel').style.display = 'none';
       $('settingsCard').style.display = '';
       syncVariantUI();
@@ -3208,13 +3800,16 @@ footer a:hover { text-decoration: underline; }
       });
       renderer.setFlipped(G.mode === 'ai' && G.humanSide === X.BLACK);
       $('btnFlip').classList.toggle('active', renderer.flipped);
+      if ($('mBtnFlip')) $('mBtnFlip').classList.toggle('active', renderer.flipped);
       $('egActiveBadge').style.display = 'flex';
+      fitBoard();
       newGame();
       updateStatus('自定義殘局開始！' + sideName(G.side) + '先走。', 'hint');
     },
 
     cancel: function () {
       G.editingEndgame = false;
+      document.body.classList.remove('eg-editing');
       $('endgamePanel').style.display = 'none';
       $('settingsCard').style.display = '';
       G.variant = this.backupVariant;
@@ -3223,6 +3818,7 @@ footer a:hover { text-decoration: underline; }
       $('modeSel').querySelectorAll('button').forEach(function (b) {
         b.classList.toggle('active', b.dataset.value === G.mode);
       });
+      fitBoard();
       if (this.backupBoard && this.backupBoard.length === G.board.length) {
         G.board = this.backupBoard;
         refresh();
@@ -3585,19 +4181,54 @@ footer a:hover { text-decoration: underline; }
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
 
+  function closeMobDrawers() {
+    document.body.classList.remove('drawer-settings', 'drawer-moves');
+    if ($('btnMobSettings')) $('btnMobSettings').classList.remove('active');
+    if ($('btnMobMoves')) $('btnMobMoves').classList.remove('active');
+  }
+
+  function toggleMobDrawer(which) {
+    if (G.editingEndgame && which === 'settings') return;
+    var cls = which === 'settings' ? 'drawer-settings' : 'drawer-moves';
+    var already = document.body.classList.contains(cls);
+    closeMobDrawers();
+    if (!already) {
+      document.body.classList.add(cls);
+      var btn = $(which === 'settings' ? 'btnMobSettings' : 'btnMobMoves');
+      if (btn) btn.classList.add('active');
+    }
+  }
+
   function updateClock() {
     var tc = getTC();
     var isCountdown = tc.baseMs > 0;
-    $('timeRed').textContent = fmtTime(G.clock[1], isCountdown);
-    $('timeBlack').textContent = fmtTime(G.clock['-1'], isCountdown);
+    var rStr = fmtTime(G.clock[1], isCountdown);
+    var bStr = fmtTime(G.clock['-1'], isCountdown);
+    $('timeRed').textContent = rStr;
+    $('timeBlack').textContent = bStr;
     $('clockMeta').textContent = tc.label;
+    if ($('mobTimeRed')) $('mobTimeRed').textContent = rStr;
+    if ($('mobTimeBlack')) $('mobTimeBlack').textContent = bStr;
+    if ($('mobTcTag')) $('mobTcTag').textContent = G.timeControl === 'none' ? '無限' : G.timeControl;
 
     var running = !G.over && (G.mode !== 'online' || Net.connected) && G.history.length > 0;
+    var rActive = running && G.side === X.RED;
+    var bActive = running && G.side === X.BLACK;
+    var rLow = isCountdown && G.clock[1] > 0 && G.clock[1] < 30000;
+    var bLow = isCountdown && G.clock['-1'] > 0 && G.clock['-1'] < 30000;
     var rBox = $('clockRedBox'), bBox = $('clockBlackBox');
-    rBox.classList.toggle('active', running && G.side === X.RED);
-    bBox.classList.toggle('active', running && G.side === X.BLACK);
-    rBox.classList.toggle('low', isCountdown && G.clock[1] > 0 && G.clock[1] < 30000);
-    bBox.classList.toggle('low', isCountdown && G.clock['-1'] > 0 && G.clock['-1'] < 30000);
+    rBox.classList.toggle('active', rActive);
+    bBox.classList.toggle('active', bActive);
+    rBox.classList.toggle('low', rLow);
+    bBox.classList.toggle('low', bLow);
+    if ($('mobClockRedBox')) {
+      $('mobClockRedBox').classList.toggle('active', rActive);
+      $('mobClockRedBox').classList.toggle('low', rLow);
+    }
+    if ($('mobClockBlackBox')) {
+      $('mobClockBlackBox').classList.toggle('active', bActive);
+      $('mobClockBlackBox').classList.toggle('low', bLow);
+    }
   }
 
   function updateMoveList() {
@@ -3665,10 +4296,19 @@ footer a:hover { text-decoration: underline; }
     updateMoveList();
     updateCaptured();
     updateEval();
-    $('btnUndo').disabled = G.history.length === 0 || G.busy || isBanqiMode() || (G.mode === 'online' && !Net.connected);
-    $('btnHint').disabled = G.busy || G.over || G.mode === 'online' || isSpecialVariant();
-    $('btnDraw').disabled = G.over || G.mode !== 'online' || !Net.connected;
-    $('btnResign').disabled = G.over || (G.mode === 'online' && !Net.connected);
+    var undoDis = G.history.length === 0 || G.busy || isBanqiMode() || (G.mode === 'online' && !Net.connected);
+    var hintDis = G.busy || G.over || G.mode === 'online' || isSpecialVariant();
+    var drawDis = G.over || G.mode !== 'online' || !Net.connected;
+    var resignDis = G.over || (G.mode === 'online' && !Net.connected);
+    $('btnUndo').disabled = undoDis;
+    $('btnHint').disabled = hintDis;
+    $('btnDraw').disabled = drawDis;
+    $('btnResign').disabled = resignDis;
+    if ($('mBtnUndo')) $('mBtnUndo').disabled = undoDis;
+    if ($('mBtnHint')) $('mBtnHint').disabled = hintDis;
+    if ($('mBtnDraw')) $('mBtnDraw').disabled = drawDis;
+    if ($('mBtnResign')) $('mBtnResign').disabled = resignDis;
+    if ($('mBtnFlip')) $('mBtnFlip').classList.toggle('active', renderer.flipped);
   }
 
   // ---------- 对局流程 ----------
@@ -4028,33 +4668,37 @@ footer a:hover { text-decoration: underline; }
     $('btnNew').addEventListener('click', triggerNewOrRematch);
     $('btnUndo').addEventListener('click', undo);
     $('btnHint').addEventListener('click', hint);
-    $('btnDraw').addEventListener('click', function () {
+    function triggerDraw() {
       if (G.over || G.mode !== 'online' || !Net.connected) return;
       Net.send({ type: 'drawReq' });
       updateStatus('已向對方提出和棋，等待回應…', 'hint');
-    });
+    }
+    $('btnDraw').addEventListener('click', triggerDraw);
     var resignTimer = null;
-    $('btnResign').addEventListener('click', function () {
+    function setResignConfirmUI(confirming) {
+      [$('btnResign'), $('mBtnResign')].forEach(function (b) {
+        if (!b) return;
+        b.classList.toggle('confirming', confirming);
+        b.textContent = confirming ? '確認？' : '認輸';
+      });
+      if ($('btnResign') && confirming) $('btnResign').textContent = '確認認輸？';
+    }
+    function triggerResign() {
       if (G.over || (G.mode === 'online' && !Net.connected)) return;
-      var btn = $('btnResign');
-      if (!btn.classList.contains('confirming')) {
-        btn.classList.add('confirming');
-        btn.textContent = '確認認輸？';
+      if (!$('btnResign').classList.contains('confirming')) {
+        setResignConfirmUI(true);
         clearTimeout(resignTimer);
-        resignTimer = setTimeout(function () {
-          btn.classList.remove('confirming');
-          btn.textContent = '認輸';
-        }, 3000);
+        resignTimer = setTimeout(function () { setResignConfirmUI(false); }, 3000);
         return;
       }
       clearTimeout(resignTimer);
-      btn.classList.remove('confirming');
-      btn.textContent = '認輸';
+      setResignConfirmUI(false);
       var loser = G.mode === 'online' ? G.mySide : (G.mode === 'ai' ? G.humanSide : G.side);
       var winner = -loser;
       if (G.mode === 'online') Net.send({ type: 'resign', loser: loser });
       endGame(sideName(winner) + '勝', sideName(loser) + '認輸，' + sideName(winner) + '獲勝！', false);
-    });
+    }
+    $('btnResign').addEventListener('click', triggerResign);
     $('btnReqYes').addEventListener('click', function () {
       var k = G.pendingReq;
       hideReqBanner();
@@ -4078,15 +4722,52 @@ footer a:hover { text-decoration: underline; }
       Net.send({ type: k + 'Res', accept: false });
       updateStatus('已拒絕對方請求。', '');
     });
-    $('btnFlip').addEventListener('click', function () {
+    function toggleFlip() {
       renderer.setFlipped(!renderer.flipped);
-      this.classList.toggle('active', renderer.flipped);
-    });
-    $('btnSound').addEventListener('click', function () {
+      $('btnFlip').classList.toggle('active', renderer.flipped);
+      if ($('mBtnFlip')) $('mBtnFlip').classList.toggle('active', renderer.flipped);
+    }
+    function toggleSound() {
       Sound.enabled = !Sound.enabled;
-      this.classList.toggle('off', !Sound.enabled);
-      this.querySelector('span').textContent = Sound.enabled ? '音效開' : '音效關';
+      $('btnSound').classList.toggle('off', !Sound.enabled);
+      $('btnSound').querySelector('span').textContent = Sound.enabled ? '音效開' : '音效關';
+      if ($('btnMobSound')) {
+        $('btnMobSound').classList.toggle('off', !Sound.enabled);
+        $('btnMobSound').textContent = Sound.enabled ? '🔊' : '🔇';
+      }
       if (Sound.enabled) { Sound.init(); Sound.move(); }
+    }
+    $('btnFlip').addEventListener('click', toggleFlip);
+    $('btnSound').addEventListener('click', toggleSound);
+    if ($('mBtnNew')) $('mBtnNew').addEventListener('click', triggerNewOrRematch);
+    if ($('mBtnUndo')) $('mBtnUndo').addEventListener('click', undo);
+    if ($('mBtnHint')) $('mBtnHint').addEventListener('click', hint);
+    if ($('mBtnFlip')) $('mBtnFlip').addEventListener('click', toggleFlip);
+    if ($('mBtnDraw')) $('mBtnDraw').addEventListener('click', triggerDraw);
+    if ($('mBtnResign')) $('mBtnResign').addEventListener('click', triggerResign);
+    if ($('btnMobSound')) $('btnMobSound').addEventListener('click', toggleSound);
+    if ($('btnMobSettings')) $('btnMobSettings').addEventListener('click', function () { toggleMobDrawer('settings'); });
+    if ($('btnMobMoves')) $('btnMobMoves').addEventListener('click', function () { toggleMobDrawer('moves'); });
+    if ($('btnCloseSettings')) $('btnCloseSettings').addEventListener('click', closeMobDrawers);
+    if ($('btnCloseMoves')) $('btnCloseMoves').addEventListener('click', closeMobDrawers);
+    if ($('drawerBackdrop')) $('drawerBackdrop').addEventListener('click', closeMobDrawers);
+    if ($('btnMobCopyLink')) $('btnMobCopyLink').addEventListener('click', function () {
+      var url = Net.inviteUrl();
+      if (!url) return;
+      var btn = $('btnMobCopyLink');
+      var done = function () {
+        btn.textContent = '已複製 ✓';
+        setTimeout(function () { btn.textContent = '複製連結'; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(done);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = url; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
     });
     $('btnAgain').addEventListener('click', triggerNewOrRematch);
     $('overlayClose').addEventListener('click', hideOverlay);
@@ -4273,7 +4954,7 @@ footer a:hover { text-decoration: underline; }
       if (e.key === 'u' || (e.ctrlKey && e.key === 'z')) { e.preventDefault(); undo(); }
       if (e.key === 'n') newGame();
       if (e.key === 'h') hint();
-      if (e.key === 'Escape') { G.selected = -1; G.targets = []; refresh(); }
+      if (e.key === 'Escape') { closeMobDrawers(); G.selected = -1; G.targets = []; refresh(); }
     });
 
     global.addEventListener('resize', function () { fitBoard(); });
