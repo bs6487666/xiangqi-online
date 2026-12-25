@@ -2381,7 +2381,7 @@ footer {
 
   function countPieces(board, side) {
     var n = 0;
-    for (var i = 0; i < 32; i++) if (board[i] !== 0 && X.sideOf(board[i]) === side) n++;
+    for (var i = 0; i < 32; i++) if (board[i] !== 0 && board[i] !== 99 && board[i] !== -99 && X.sideOf(board[i]) === side) n++;
     return n;
   }
 
@@ -3059,7 +3059,7 @@ footer {
     var R = this.cell * (this.isBanqi ? 0.42 : PIECE_RATIO) * (scale || 1);
     var isRed = piece > 0;
     var t = X.typeOf(piece);
-    var glyph = X.GLYPH[t][isRed ? 0 : 1];
+    var glyph = (isHidden || !X.GLYPH[t]) ? '' : X.GLYPH[t][isRed ? 0 : 1];
 
     g.save();
     g.globalAlpha = alpha == null ? 1 : alpha;
@@ -3418,6 +3418,66 @@ footer {
     }
   };
 
+  // ---------- 暗子零洩密協定（僅閉包內保存，不掛載至全域） ----------
+  var HIDDEN_BANQI_PIECE = 99;
+  var hostSecretBoard = null;
+  var hostSecretHidden = null;
+  var guestWaitingReveal = false;
+
+  function syncHostSecret() {
+    if (G.mode === 'online' && G.isHost && isSpecialVariant()) {
+      hostSecretBoard = Int8Array.from(G.board);
+      hostSecretHidden = Uint8Array.from(G.hidden);
+    } else {
+      hostSecretBoard = null;
+      hostSecretHidden = null;
+    }
+  }
+
+  function maskBoardForGuest(board, hidden, variant) {
+    var out = Array.from(board);
+    if (variant === 'jieqi') {
+      for (var i = 0; i < out.length; i++) {
+        if (hidden && hidden[i]) out[i] = X.START[i];
+      }
+    } else if (variant === 'banqi' || variant === 'lianqi') {
+      for (var j = 0; j < out.length; j++) {
+        if (hidden && hidden[j]) out[j] = HIDDEN_BANQI_PIECE;
+      }
+    }
+    return out;
+  }
+
+  function maskCapturedForGuest(captured, over, variant, guestSide) {
+    var result = { 1: [], '-1': [] };
+    ['1', '-1'].forEach(function (k) {
+      var arr = (captured && captured[k]) || [];
+      result[k] = arr.map(function (c) {
+        var copy = Object.assign({}, c);
+        if (!over && variant === 'jieqi' && copy.capHidden && copy.capturer !== guestSide) {
+          copy.piece = 0;
+          copy.masked = true;
+        }
+        return copy;
+      });
+    });
+    return result;
+  }
+
+  function maskHistoryForGuest(history, over, variant, guestSide) {
+    return (history || []).map(function (h) {
+      var copy = Object.assign({}, h);
+      if (!over && variant === 'jieqi' && copy.capWasHidden && copy.side !== guestSide && (copy.captured !== 0 || copy.capMasked)) {
+        if (typeof copy.capSide !== 'number' && copy.captured !== 0) {
+          copy.capSide = copy.captured > 0 ? 1 : -1;
+        }
+        copy.captured = 0;
+        copy.capMasked = true;
+      }
+      return copy;
+    });
+  }
+
   var $ = function (id) { return document.getElementById(id); };
   function nowMs() {
     return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -3604,10 +3664,25 @@ footer {
     },
 
     buildSyncState: function () {
-      var fen = '';
-      if (!isBanqiMode()) {
-        try { fen = EG.boardToFen(G.board, G.side); } catch (e) { fen = ''; }
+      var isSpecialOnline = (G.mode === 'online' && isSpecialVariant());
+      var fen = null;
+      if (!isSpecialVariant()) {
+        try { fen = EG.boardToFen(G.board, G.side); } catch (e) { fen = null; }
       }
+      var shouldMask = !!(G.isHost && isSpecialOnline && !G.over);
+      var guestSide = -G.mySide;
+      var srcBoard = (G.isHost && isSpecialOnline && hostSecretBoard) ? hostSecretBoard : G.board;
+      var srcHidden = (G.isHost && isSpecialOnline && hostSecretHidden) ? hostSecretHidden : G.hidden;
+      var boardOut = shouldMask ? maskBoardForGuest(srcBoard, srcHidden, G.variant) : Array.from(srcBoard);
+      var histOut = shouldMask
+        ? maskHistoryForGuest(G.history, G.over, G.variant, guestSide)
+        : G.history.map(function (h) { return Object.assign({}, h); });
+      var capOut = shouldMask
+        ? maskCapturedForGuest(G.captured, G.over, G.variant, guestSide)
+        : {
+            1: G.captured[1].map(function (c) { return Object.assign({}, c); }),
+            '-1': G.captured['-1'].map(function (c) { return Object.assign({}, c); })
+          };
       return {
         type: 'syncState',
         ply: G.history.length,
@@ -3615,13 +3690,10 @@ footer {
         stateVersion: G.stateVersion,
         isHostAuthoritative: !!G.isHost,
         fen: fen,
-        board: Array.from(G.board),
-        hidden: Array.from(G.hidden),
-        history: G.history.map(function (h) { return Object.assign({}, h); }),
-        captured: {
-          1: G.captured[1].map(function (c) { return Object.assign({}, c); }),
-          '-1': G.captured['-1'].map(function (c) { return Object.assign({}, c); })
-        },
+        board: boardOut,
+        hidden: Array.from(srcHidden),
+        history: histOut,
+        captured: capOut,
         positions: Object.assign({}, G.positions),
         posFirstPly: Object.assign({}, G.posFirstPly),
         side: G.side,
@@ -3731,12 +3803,15 @@ footer {
       this.stopHeartbeat();
       this.connected = false;
       this.incomingQueue = [];
+      guestWaitingReveal = false;
       if (!keepGameState) {
         this.intentionalClose = true;
         this.roomCode = '';
         this.reconnectAttempts = 0;
         this.hadActiveGame = false;
         this.lastHostMode = false;
+        hostSecretBoard = null;
+        hostSecretHidden = null;
         G.outgoingReq = null;
         hideReqBanner();
         clearRemoteTimeout();
@@ -3930,7 +4005,20 @@ footer {
           if (!X.isLegal(G.board, X.mkMove(msg.from, msg.to), G.hidden, isJieqi())) return;
           clearRemoteTimeout();
           if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
-          doMove(msg.from, msg.to, true);
+          var remoteMaskCap = false;
+          if (isJieqi()) {
+            if (G.hidden[msg.from] && typeof msg.revealedFrom === 'number') {
+              G.board[msg.from] = msg.revealedFrom;
+            }
+            if (G.hidden[msg.to]) {
+              if (typeof msg.revealedCap === 'number') {
+                G.board[msg.to] = msg.revealedCap;
+              } else if (!G.isHost) {
+                remoteMaskCap = true;
+              }
+            }
+          }
+          doMove(msg.from, msg.to, true, remoteMaskCap);
         }
       } else if (msg.type === 'bflip' && G.mode === 'online' && isBanqiMode() && !G.over) {
         if (G.busy) { self.incomingQueue.push(msg); return; }
@@ -3942,6 +4030,9 @@ footer {
         if (!isMyBanqiTurn()) {
           clearRemoteTimeout();
           if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
+          if (G.hidden[msg.sq] && typeof msg.revealedFrom === 'number') {
+            G.board[msg.sq] = msg.revealedFrom;
+          }
           doBanqiFlip(msg.sq, true);
         }
       } else if (msg.type === 'bmove' && G.mode === 'online' && isBanqiMode() && !G.over) {
@@ -3954,8 +4045,114 @@ footer {
         if (!isMyBanqiTurn()) {
           clearRemoteTimeout();
           if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
+          if (G.hidden[msg.to] && typeof msg.revealedCap === 'number') {
+            G.board[msg.to] = msg.revealedCap;
+          }
           doBanqiMove(msg.from, msg.to, true);
         }
+      } else if (msg.type === 'revealReq' && G.mode === 'online' && G.isHost && isSpecialVariant() && !G.over) {
+        if (G.busy) { self.incomingQueue.push(msg); return; }
+        var reqAction = msg.action;
+        var reqFrom = msg.from;
+        var reqTo = msg.to;
+        var rPly = (typeof msg.ply === 'number') ? msg.ply : -1;
+        if (rPly !== G.history.length) {
+          self.send({ type: 'revealRes', ok: false, action: reqAction, ply: G.history.length });
+          if (self.conn && self.connected) {
+            try { self.conn.send(self.buildSyncState()); } catch (e) {}
+          }
+          return;
+        }
+        if (reqAction === 'move' && isJieqi()) {
+          var sBoard = hostSecretBoard || G.board;
+          var sHidden = hostSecretHidden || G.hidden;
+          if (G.side === G.mySide || !X.isLegal(sBoard, X.mkMove(reqFrom, reqTo), sHidden, true)) {
+            self.send({ type: 'revealRes', ok: false, action: 'move', ply: G.history.length });
+            return;
+          }
+          var tcReq = getTC();
+          if (tcReq.baseMs > 0 && tcReq.incMs > 0 && G.history.length > 0) {
+            G.clock[String(G.side)] += tcReq.incMs;
+          }
+          var resMove = { type: 'revealRes', ok: true, action: 'move', from: reqFrom, to: reqTo, ply: G.history.length };
+          if (sHidden[reqFrom]) resMove.revealedFrom = sBoard[reqFrom];
+          if (sHidden[reqTo]) resMove.revealedCap = sBoard[reqTo];
+          clearRemoteTimeout();
+          self.send(resMove);
+          doMove(reqFrom, reqTo, true, false);
+        } else if (reqAction === 'bflip' && isBanqiMode()) {
+          var bBoardF = hostSecretBoard || G.board;
+          var bHiddenF = hostSecretHidden || G.hidden;
+          if (isMyBanqiTurn() || typeof reqFrom !== 'number' || reqFrom < 0 || reqFrom >= 32 || bBoardF[reqFrom] === 0 || !bHiddenF[reqFrom]) {
+            self.send({ type: 'revealRes', ok: false, action: 'bflip', ply: G.history.length });
+            return;
+          }
+          clearRemoteTimeout();
+          self.send({ type: 'revealRes', ok: true, action: 'bflip', from: reqFrom, to: reqFrom, sq: reqFrom, ply: G.history.length, revealedFrom: bBoardF[reqFrom] });
+          doBanqiFlip(reqFrom, true);
+        } else if (reqAction === 'bmove' && isBanqiMode()) {
+          var bBoardM = hostSecretBoard || G.board;
+          var bHiddenM = hostSecretHidden || G.hidden;
+          var allowBlindReq = isLianqi() && G.lianqiRule === 'blind';
+          var legalTgts = (!isMyBanqiTurn() && typeof reqFrom === 'number' && reqFrom >= 0 && reqFrom < 32 && bBoardM[reqFrom] !== 0 && !bHiddenM[reqFrom])
+            ? BQ.targetsFrom(bBoardM, bHiddenM, reqFrom, G.chainSq >= 0, allowBlindReq)
+            : [];
+          if (legalTgts.indexOf(reqTo) < 0) {
+            self.send({ type: 'revealRes', ok: false, action: 'bmove', ply: G.history.length });
+            return;
+          }
+          var resBmove = { type: 'revealRes', ok: true, action: 'bmove', from: reqFrom, to: reqTo, ply: G.history.length };
+          if (bBoardM[reqTo] !== 0 && bHiddenM[reqTo]) resBmove.revealedCap = bBoardM[reqTo];
+          clearRemoteTimeout();
+          self.send(resBmove);
+          doBanqiMove(reqFrom, reqTo, true);
+        }
+      } else if (msg.type === 'revealRes' && G.mode === 'online' && !G.isHost && isSpecialVariant()) {
+        guestWaitingReveal = false;
+        if (G.over) return;
+        if (!msg.ok) {
+          updateStatus('操作無效或局面已更新，請重試。', 'hint');
+          return;
+        }
+        if (typeof msg.ply === 'number' && msg.ply !== G.history.length) {
+          self.send({ type: 'syncReq', ply: G.history.length });
+          return;
+        }
+        if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
+        if (msg.action === 'move' && isJieqi()) {
+          if (G.hidden[msg.from] && typeof msg.revealedFrom === 'number') {
+            G.board[msg.from] = msg.revealedFrom;
+          }
+          if (G.hidden[msg.to] && typeof msg.revealedCap === 'number') {
+            G.board[msg.to] = msg.revealedCap;
+          }
+          doMove(msg.from, msg.to, true, false);
+        } else if (msg.action === 'bflip' && isBanqiMode()) {
+          var flipSq = typeof msg.sq === 'number' ? msg.sq : msg.from;
+          if (G.hidden[flipSq] && typeof msg.revealedFrom === 'number') {
+            G.board[flipSq] = msg.revealedFrom;
+          }
+          doBanqiFlip(flipSq, true);
+        } else if (msg.action === 'bmove' && isBanqiMode()) {
+          if (G.hidden[msg.to] && typeof msg.revealedCap === 'number') {
+            G.board[msg.to] = msg.revealedCap;
+          }
+          doBanqiMove(msg.from, msg.to, true);
+        }
+      } else if (msg.type === 'revealAll' && G.mode === 'online' && !G.isHost && isSpecialVariant()) {
+        guestWaitingReveal = false;
+        var expLenAll = isBanqiMode() ? 32 : 90;
+        if (Array.isArray(msg.board) && msg.board.length === expLenAll) {
+          G.board = Int8Array.from(msg.board);
+        }
+        if (msg.captured && Array.isArray(msg.captured[1]) && Array.isArray(msg.captured['-1'])) {
+          G.captured = {
+            1: msg.captured[1].map(function (c) { return Object.assign({}, c); }),
+            '-1': msg.captured['-1'].map(function (c) { return Object.assign({}, c); })
+          };
+        }
+        G.over = true;
+        refresh();
       } else if (msg.type === 'endChain' && G.mode === 'online' && isLianqi() && !G.over) {
         if (G.busy) { self.incomingQueue.push(msg); return; }
         if (typeof msg.ply === 'number' && msg.ply < G.history.length) return;
@@ -4625,18 +4822,27 @@ footer {
     clearRemoteTimeout();
     hideReqBanner();
     newGame();
+    syncHostSecret();
     Net.applyAutoFlip();
     var label = isBanqiMode()
       ? (G.hostStartsFirst ? '先手（翻首子定色）' : '後手（等待對方翻首子）')
       : (G.mySide === X.RED ? '紅方（先手）' : '黑方（後手，已自動翻轉棋盤）');
     Net.setBadge('已連線！你是' + label, 'ok');
+    var initBoard = isSpecialVariant()
+      ? maskBoardForGuest(hostSecretBoard || G.board, hostSecretHidden || G.hidden, G.variant)
+      : Array.from(G.board);
+    var initFen = null;
+    if (!isSpecialVariant()) {
+      try { initFen = EG.boardToFen(G.board, G.side); } catch (e) { initFen = null; }
+    }
     Net.conn.send({
       type: 'init',
       timeControl: G.timeControl,
       variant: G.variant,
       lianqiRule: G.lianqiRule,
       hostStartsFirst: G.hostStartsFirst,
-      board: Array.from(G.board),
+      fen: initFen,
+      board: initBoard,
       hidden: Array.from(G.hidden)
     });
     updateStatus(G.hostStartsFirst ? ('開局！' + startHintText()) : '開局！等待對方先手…', '');
@@ -4654,12 +4860,14 @@ footer {
     }
     var h = G.history.pop();
     G.board[h.from] = G.board[h.to];
-    G.board[h.to] = h.captured;
+    G.board[h.to] = h.capMasked ? X.START[h.to] : h.captured;
     if (isJieqi()) { G.hidden[h.from] = h.wasHidden ? 1 : 0; G.hidden[h.to] = h.capWasHidden ? 1 : 0; }
-    if (h.captured !== 0) {
-      var arr = G.captured[String(X.sideOf(h.captured))];
-      arr.pop();
+    if (h.captured !== 0 || h.capMasked) {
+      var capKey = h.capMasked ? String(h.capSide) : String(X.sideOf(h.captured));
+      var arr = G.captured[capKey];
+      if (arr) arr.pop();
     }
+    syncHostSecret();
     G.side = h.side;
     G.over = false;
     G.selected = -1;
@@ -4709,13 +4917,24 @@ footer {
   function checkBanqiEndOrAI() {
     if (G.over) return;
     if (G.banqiAssigned) {
-      var rCnt = BQ.countPieces(G.board, X.RED);
-      var bCnt = BQ.countPieces(G.board, X.BLACK);
-      if (rCnt === 0 || bCnt === 0) {
-        var winner = rCnt > 0 ? X.RED : X.BLACK;
-        var won = G.mode === 'online' ? winner === G.mySide : (G.mode === 'ai' ? winner === G.humanSide : null);
-        endGame(sideName(winner) + '勝', '對方全軍覆沒，' + sideName(winner) + '獲勝！', won);
-        return;
+      var hasUnknownHidden = false;
+      if (G.mode === 'online' && !G.isHost) {
+        for (var hi = 0; hi < G.board.length; hi++) {
+          if (G.hidden[hi] && (G.board[hi] === HIDDEN_BANQI_PIECE || G.board[hi] === -HIDDEN_BANQI_PIECE)) {
+            hasUnknownHidden = true;
+            break;
+          }
+        }
+      }
+      if (!hasUnknownHidden) {
+        var rCnt = BQ.countPieces(G.board, X.RED);
+        var bCnt = BQ.countPieces(G.board, X.BLACK);
+        if (rCnt === 0 || bCnt === 0) {
+          var winner = rCnt > 0 ? X.RED : X.BLACK;
+          var won = G.mode === 'online' ? winner === G.mySide : (G.mode === 'ai' ? winner === G.humanSide : null);
+          endGame(sideName(winner) + '勝', '對方全軍覆沒，' + sideName(winner) + '獲勝！', won);
+          return;
+        }
       }
       if (!BQ.hasAnyAction(G.board, G.hidden, G.side)) {
         var w2 = -G.side;
@@ -4732,9 +4951,18 @@ footer {
   function doBanqiFlip(sq, isRemote) {
     var piece = G.board[sq];
     if (piece === 0 || !G.hidden[sq]) return;
-    if (G.mode === 'online' && !isRemote) Net.send({ type: 'bflip', sq: sq });
+    if (G.mode === 'online' && !isRemote) {
+      if (G.isHost) {
+        Net.send({ type: 'bflip', sq: sq, ply: G.history.length, revealedFrom: piece });
+      } else {
+        guestWaitingReveal = true;
+        Net.send({ type: 'revealReq', action: 'bflip', from: sq, to: sq, ply: G.history.length });
+        return;
+      }
+    }
 
     G.hidden[sq] = 0;
+    syncHostSecret();
     var pSide = X.sideOf(piece);
     if (!G.banqiAssigned) {
       G.banqiAssigned = true;
@@ -4768,7 +4996,19 @@ footer {
     var cap = G.board[to];
     var capWasHidden = !!(cap !== 0 && G.hidden[to]);
     var moverSide = G.side;
-    if (G.mode === 'online' && !isRemote) Net.send({ type: 'bmove', from: from, to: to });
+    if (G.mode === 'online' && !isRemote) {
+      if (G.isHost) {
+        var bPayload = { type: 'bmove', from: from, to: to, ply: G.history.length };
+        if (capWasHidden) bPayload.revealedCap = cap;
+        Net.send(bPayload);
+      } else if (capWasHidden) {
+        guestWaitingReveal = true;
+        Net.send({ type: 'revealReq', action: 'bmove', from: from, to: to, ply: G.history.length });
+        return;
+      } else {
+        Net.send({ type: 'bmove', from: from, to: to, ply: G.history.length });
+      }
+    }
 
     // 處理連棋「暗吃」的三種結果：撞到自己人 / 撞到吃不動的敵子(自爆) / 暗吃成功
     if (capWasHidden) {
@@ -4778,6 +5018,7 @@ footer {
 
       if (sameSide) {
         // 結果 1：撞到自己人 -> 翻開留在原地，連吃結束
+        syncHostSecret();
         G.history.push({ from: from, to: to, captured: 0, side: moverSide, text: '暗撞己方【' + pieceName(cap) + '】' });
         G.selected = -1; G.targets = []; G.busy = true;
         refresh();
@@ -4795,6 +5036,7 @@ footer {
       if (!canEat) {
         // 結果 2：暗吃失敗（對方較大或帥撞兵）-> 對方暗子翻開，我方攻擊子陣亡
         G.board[from] = 0;
+        syncHostSecret();
         G.captured[String(X.sideOf(piece))].push({ piece: piece, capHidden: false, capturer: -moverSide });
         G.history.push({ from: from, to: to, captured: piece, side: moverSide, text: pieceName(piece) + '暗撞' + pieceName(cap) + '陣亡' });
         G.selected = -1; G.targets = []; G.busy = true;
@@ -4814,6 +5056,7 @@ footer {
 
     G.board[to] = piece;
     G.board[from] = 0;
+    syncHostSecret();
     if (cap !== 0) G.captured[String(X.sideOf(cap))].push({ piece: cap, capHidden: false, capturer: moverSide });
     var label = cap !== 0
       ? (pieceName(piece) + (capWasHidden ? '暗吃' : '吃') + pieceName(cap))
@@ -4873,7 +5116,7 @@ footer {
   }
 
   function onBanqiPick(sq) {
-    if (G.over || G.busy) return;
+    if (G.over || G.busy || guestWaitingReveal) return;
     if (!isMyBanqiTurn()) {
       updateStatus(G.mode === 'online' && !Net.connected ? '請先建立或加入房間才能開始對戰。' : '請等待對方操作…', '');
       return;
@@ -4931,7 +5174,13 @@ footer {
   // ---------- 工具 ----------
   function posKey() {
     var s = '';
-    for (var i = 0; i < G.board.length; i++) s += String.fromCharCode(G.board[i] + 8 + (G.hidden[i] ? 32 : 0));
+    for (var i = 0; i < G.board.length; i++) {
+      if (G.hidden && G.hidden[i]) {
+        s += isJieqi() ? ('H' + X.START[i] + ',') : 'H,';
+      } else {
+        s += String.fromCharCode(G.board[i] + 8);
+      }
+    }
     return s + (G.side > 0 ? 'r' : 'b');
   }
   function sideName(s) { return s === X.RED ? '紅方' : '黑方'; }
@@ -5053,7 +5302,7 @@ footer {
       el.innerHTML = '';
       arr.forEach(function (item) {
         var p = typeof item === 'number' ? item : item.piece;
-        var isSecret = !G.over && isJieqi() && item.capHidden && (viewerSide === 0 || item.capturer !== viewerSide);
+        var isSecret = !G.over && isJieqi() && (item.masked || (item.capHidden && (viewerSide === 0 || item.capturer !== viewerSide)));
         var s = document.createElement('span');
         if (isSecret) {
           s.className = 'cap-piece mystery';
@@ -5120,6 +5369,7 @@ footer {
     G.roundId++;
     G.stateVersion = 0;
     G.outgoingReq = null;
+    guestWaitingReveal = false;
     G.pendingUndoPly = -1;
     hideReqBanner();
     G.banqiAssigned = false;
@@ -5147,6 +5397,7 @@ footer {
     }
     renderer.isBanqi = isBanqiMode();
     renderer._bg = null;
+    syncHostSecret();
     fitBoard();
     G.side = (G.customEndgame && !isSpecialVariant() && G.mode !== 'online') ? G.customEndgame.side : X.RED;
     G.history = [];
@@ -5173,6 +5424,7 @@ footer {
   function endGame(title, text, humanWon) {
     clearRemoteTimeout();
     G.outgoingReq = null;
+    guestWaitingReveal = false;
     hideReqBanner();
     G.over = true;
     G.busy = false;
@@ -5181,6 +5433,17 @@ footer {
     G.chainSq = -1;
     G.chainCount = 0;
     $('btnEndChain').style.display = 'none';
+    if (G.mode === 'online' && G.isHost && isSpecialVariant() && Net.connected && Net.conn) {
+      var fullBoard = hostSecretBoard ? Array.from(hostSecretBoard) : Array.from(G.board);
+      Net.send({
+        type: 'revealAll',
+        board: fullBoard,
+        captured: {
+          1: G.captured[1].map(function (c) { return Object.assign({}, c); }),
+          '-1': G.captured['-1'].map(function (c) { return Object.assign({}, c); })
+        }
+      });
+    }
     refresh();
     updateStatus(title, 'over');
     showOverlay(title, text);
@@ -5189,27 +5452,74 @@ footer {
   }
 
   /** 执行一步棋（含动画），完成后进入下一手 */
-  function doMove(from, to, isRemote) {
+  function doMove(from, to, isRemote, remoteMaskCap) {
     var mover = G.side;
     var tc = getTC();
-    if (!isRemote && tc.baseMs > 0 && tc.incMs > 0 && G.history.length > 0) {
-      G.clock[String(mover)] += tc.incMs;
-    }
-    if (G.mode === 'online' && !isRemote) Net.sendMove(from, to);
-
     var wasHidden = !!(isJieqi() && G.hidden[from]);
     var capWasHidden = !!(isJieqi() && G.hidden[to]);
     var piece = G.board[from];
     var cap = G.board[to];
+
+    if (G.mode === 'online' && !isRemote) {
+      if (isJieqi()) {
+        if (G.isHost) {
+          if (tc.baseMs > 0 && tc.incMs > 0 && G.history.length > 0) {
+            G.clock[String(mover)] += tc.incMs;
+          }
+          var mvPayload = { type: 'move', from: from, to: to, ply: G.history.length };
+          if (wasHidden) mvPayload.revealedFrom = piece;
+          Net.send(mvPayload);
+        } else if (wasHidden || capWasHidden) {
+          guestWaitingReveal = true;
+          Net.send({ type: 'revealReq', action: 'move', from: from, to: to, ply: G.history.length });
+          return;
+        } else {
+          if (tc.baseMs > 0 && tc.incMs > 0 && G.history.length > 0) {
+            G.clock[String(mover)] += tc.incMs;
+          }
+          Net.sendMove(from, to);
+        }
+      } else {
+        if (tc.baseMs > 0 && tc.incMs > 0 && G.history.length > 0) {
+          G.clock[String(mover)] += tc.incMs;
+        }
+        Net.sendMove(from, to);
+      }
+    } else if (!isRemote && tc.baseMs > 0 && tc.incMs > 0 && G.history.length > 0) {
+      G.clock[String(mover)] += tc.incMs;
+    }
+
     var text = wasHidden
       ? ('揭【' + X.GLYPH[X.typeOf(piece)][piece > 0 ? 0 : 1] + '】')
       : X.moveToChinese(G.board, from, to, isJieqi() ? G.hidden : null);
 
+    var maskCapNow = !!(remoteMaskCap && capWasHidden && cap !== 0);
+    var capSide = cap !== 0 ? X.sideOf(cap) : 0;
     G.board[to] = piece;
     G.board[from] = 0;
     if (isJieqi()) { G.hidden[from] = 0; G.hidden[to] = 0; }
-    if (cap !== 0) G.captured[String(X.sideOf(cap))].push({ piece: cap, capHidden: !!(isJieqi() && capWasHidden), capturer: mover });
-    G.history.push({ from: from, to: to, captured: cap, side: mover, text: text, wasHidden: wasHidden, capWasHidden: capWasHidden });
+    syncHostSecret();
+    if (cap !== 0) {
+      G.captured[String(capSide)].push(
+        maskCapNow
+          ? { piece: 0, capHidden: true, capturer: mover, masked: true }
+          : { piece: cap, capHidden: !!(isJieqi() && capWasHidden), capturer: mover }
+      );
+    }
+    var hEntry = {
+      from: from,
+      to: to,
+      captured: maskCapNow ? 0 : cap,
+      side: mover,
+      text: text,
+      wasHidden: wasHidden,
+      capWasHidden: capWasHidden
+    };
+    if (maskCapNow) {
+      hEntry.capMasked = true;
+      hEntry.capSide = capSide;
+    }
+    G.history.push(hEntry);
     G.stateVersion++;
     G.selected = -1;
     G.targets = [];
@@ -5225,7 +5535,7 @@ footer {
       if (cap !== 0) Sound.capture();
       else if (wasHidden) Sound.flip();
       else Sound.move();
-      afterMove(cap, wasHidden ? piece : 0, capWasHidden ? cap : 0);
+      afterMove(cap, wasHidden ? piece : 0, (capWasHidden && !maskCapNow) ? cap : 0);
     }, DUR);
   }
 
@@ -5281,7 +5591,7 @@ footer {
     // 揭棋：連續 80 半回合（40 回合）無吃子判和；標準象棋：120 半回合（60 回合）
     var idleLimit = isJieqi() ? 80 : 120;
     var idle = 0;
-    for (var i = G.history.length - 1; i >= 0 && G.history[i].captured === 0; i--) idle++;
+    for (var i = G.history.length - 1; i >= 0 && G.history[i].captured === 0 && !G.history[i].capMasked; i--) idle++;
     if (idle >= idleLimit) {
       G.busy = false;
       endGame('和棋', '連續 ' + (idleLimit / 2) + ' 回合無吃子，判和。', null);
@@ -5409,7 +5719,7 @@ footer {
   // ---------- 输入 ----------
   function onPick(sq) {
     if (isBanqiMode()) { onBanqiPick(sq); return; }
-    if (G.over || G.busy) return;
+    if (G.over || G.busy || guestWaitingReveal) return;
     if (G.outgoingReq === 'undo') {
       updateStatus('等待對方回應悔棋請求，暫時無法落子。', 'hint');
       return;
@@ -6054,7 +6364,6 @@ footer {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  global.__xq = G;
 })(window);
 
 </script>
