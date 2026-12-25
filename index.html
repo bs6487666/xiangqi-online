@@ -1527,6 +1527,7 @@ footer {
   }
   body.eg-editing .panel-left {
     position: static;
+    order: 2;
     transform: none;
     visibility: visible;
     flex: 0 0 auto;
@@ -1539,6 +1540,11 @@ footer {
     border-radius: 0;
     box-shadow: none;
     transition: none;
+  }
+  @media (max-height: 640px) {
+    body.eg-editing .panel-left {
+      max-height: 36dvh;
+    }
   }
   body.eg-editing .panel-left .mob-drawer-head { display: none; }
   body.eg-editing #endgamePanel {
@@ -3401,7 +3407,15 @@ footer {
     startedAt: 0,
     clock: { 1: 0, '-1': 0 },
     lastTick: 0,
-    remoteTimeoutTimer: null
+    lastWallTick: 0,
+    sessionId: 0,
+    roundId: 0,
+    stateVersion: 0,
+    remoteTimeoutTimer: null,
+    _resetClockTick: function () {
+      this.lastTick = nowMs();
+      this.lastWallTick = Date.now();
+    }
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -3436,7 +3450,7 @@ footer {
 
   // ---------- 西洋棋倒數加秒制 ----------
   var TIME_CONTROLS = {
-    'none':  { baseMs: 0,           incMs: 0,     label: '無限時間（正向計時）' },
+    'none':  { baseMs: 0,           incMs: 0,     label: '無限時間（不計時）' },
     '3+2':   { baseMs: 3 * 60000,   incMs: 2000,  label: '3 分鐘 + 每步 2 秒' },
     '5+3':   { baseMs: 5 * 60000,   incMs: 3000,  label: '5 分鐘 + 每步 3 秒' },
     '10+5':  { baseMs: 10 * 60000,  incMs: 5000,  label: '10 分鐘 + 每步 5 秒' },
@@ -3499,6 +3513,8 @@ footer {
     lastHostMode: false,
     hbTimer: null,
     lastPongAt: 0,
+    missedPongs: 0,
+    unavailableIdRetries: 0,
     opponentOfflineShown: false,
 
     setBadge: function (text, state) {
@@ -3520,6 +3536,7 @@ footer {
         clearInterval(this.hbTimer);
         this.hbTimer = null;
       }
+      this.missedPongs = 0;
       this.opponentOfflineShown = false;
     },
 
@@ -3527,17 +3544,35 @@ footer {
       var self = this;
       self.stopHeartbeat();
       self.lastPongAt = Date.now();
+      self.missedPongs = 0;
       self.opponentOfflineShown = false;
       self.hbTimer = setInterval(function () {
         if (!self.connected || !self.conn) return;
         try {
           self.conn.send({ type: 'ping', ts: Date.now() });
         } catch (e) {}
-        if (Date.now() - self.lastPongAt > HEARTBEAT_TIMEOUT_MS) {
+        if (typeof document !== 'undefined' && document.hidden) {
+          return;
+        }
+        var elapsed = Date.now() - self.lastPongAt;
+        if (elapsed > HEARTBEAT_TIMEOUT_MS) {
+          self.missedPongs++;
           if (!self.opponentOfflineShown) {
             self.opponentOfflineShown = true;
             self.setBadge('對手連線中...', 'wait');
             updateStatus('對手連線中...', 'hint');
+          }
+          if (self.missedPongs >= 2) {
+            var staleConn = self.conn;
+            self.connected = false;
+            self.stopHeartbeat();
+            self.incomingQueue = [];
+            try { if (staleConn && typeof staleConn.close === 'function') staleConn.close(); } catch (e) {}
+            self.conn = null;
+            updateClock();
+            if (!self.intentionalClose && self.roomCode && G.mode === 'online') {
+              self.scheduleReconnect('心跳逾時');
+            }
           }
         }
       }, HEARTBEAT_INTERVAL_MS);
@@ -3576,6 +3611,9 @@ footer {
       return {
         type: 'syncState',
         ply: G.history.length,
+        roundId: G.roundId,
+        stateVersion: G.stateVersion,
+        isHostAuthoritative: !!G.isHost,
         fen: fen,
         board: Array.from(G.board),
         hidden: Array.from(G.hidden),
@@ -3602,7 +3640,16 @@ footer {
 
     applySyncState: function (msg) {
       if (!msg || typeof msg.ply !== 'number' || !Array.isArray(msg.board)) return;
-      if (msg.ply < G.history.length) return;
+      var msgRound = (typeof msg.roundId === 'number') ? msg.roundId : G.roundId;
+      var msgVer = (typeof msg.stateVersion === 'number') ? msg.stateVersion : -1;
+      var isAuthHost = (!G.isHost && msg.isHostAuthoritative === true);
+      if (!isAuthHost) {
+        if (msgRound < G.roundId) return;
+        if (msgRound === G.roundId) {
+          if (msgVer >= 0 && msgVer < G.stateVersion) return;
+          if (msgVer < 0 && msg.ply < G.history.length) return;
+        }
+      }
       if (msg.variant && ['standard', 'jieqi', 'banqi', 'lianqi'].indexOf(msg.variant) >= 0) {
         G.variant = msg.variant;
       }
@@ -3622,6 +3669,11 @@ footer {
       }
       var expectedLen = isBanqiMode() ? 32 : 90;
       if (msg.board.length !== expectedLen) return;
+      G.sessionId++;
+      G.roundId = msgRound;
+      if (msgVer >= 0) G.stateVersion = msgVer;
+      G.outgoingReq = null;
+      hideReqBanner();
       G.board = Int8Array.from(msg.board);
       G.hidden = (Array.isArray(msg.hidden) && msg.hidden.length === expectedLen)
         ? Uint8Array.from(msg.hidden)
@@ -3644,13 +3696,23 @@ footer {
       G.targets = [];
       G.banqiAssigned = !!msg.banqiAssigned;
       G.banqiTurnPlayer = msg.banqiTurnPlayer === 2 ? 2 : 1;
+      if (isBanqiMode() && G.banqiAssigned) {
+        G.mySide = isMyBanqiTurn() ? G.side : -G.side;
+      }
       G.chainSq = (typeof msg.chainSq === 'number') ? msg.chainSq : -1;
       G.chainCount = (typeof msg.chainCount === 'number') ? msg.chainCount : 0;
+      if (isLianqi() && G.chainSq >= 0 && !G.over) {
+        G.selected = G.chainSq;
+        G.targets = BQ.targetsFrom(G.board, G.hidden, G.chainSq, true, G.lianqiRule === 'blind');
+        if ($('btnEndChain')) $('btnEndChain').style.display = isMyBanqiTurn() ? '' : 'none';
+      } else if ($('btnEndChain')) {
+        $('btnEndChain').style.display = 'none';
+      }
       if (msg.clock && typeof msg.clock[1] === 'number' && typeof msg.clock['-1'] === 'number') {
         G.clock[1] = msg.clock[1];
         G.clock['-1'] = msg.clock['-1'];
       }
-      G.lastTick = nowMs();
+      G._resetClockTick();
       renderer.isBanqi = isBanqiMode();
       renderer._bg = null;
       syncVariantUI();
@@ -3865,6 +3927,7 @@ footer {
           return;
         }
         if (G.side !== G.mySide) {
+          if (!X.isLegal(G.board, X.mkMove(msg.from, msg.to), G.hidden, isJieqi())) return;
           clearRemoteTimeout();
           if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
           doMove(msg.from, msg.to, true);
@@ -3895,6 +3958,11 @@ footer {
         }
       } else if (msg.type === 'endChain' && G.mode === 'online' && isLianqi() && !G.over) {
         if (G.busy) { self.incomingQueue.push(msg); return; }
+        if (typeof msg.ply === 'number' && msg.ply < G.history.length) return;
+        if (typeof msg.ply === 'number' && msg.ply > G.history.length) {
+          self.send({ type: 'syncReq', ply: G.history.length });
+          return;
+        }
         if (!isMyBanqiTurn()) {
           clearRemoteTimeout();
           if (msg.clock) { G.clock[1] = msg.clock[1]; G.clock['-1'] = msg.clock['-1']; }
@@ -3935,6 +4003,8 @@ footer {
     bindConn: function (conn, isHost) {
       var self = this;
       if (self.conn && self.conn !== conn) {
+        self.stopHeartbeat();
+        self.connected = false;
         try { if (typeof self.conn.removeAllListeners === 'function') self.conn.removeAllListeners(); } catch (e) {}
         try { self.conn.close(); } catch (e) {}
         self.conn = null;
@@ -3950,17 +4020,21 @@ footer {
         if (self.conn !== conn) return;
         self.connected = true;
         self.reconnectAttempts = 0;
+        self.unavailableIdRetries = 0;
         self.clearReconnect();
         self.startHeartbeat();
         if ($('mobRoomBar')) $('mobRoomBar').classList.remove('show');
         closeMobDrawers();
         if (self.hadActiveGame || G.history.length > 0) {
+          G._resetClockTick();
           self.setBadge('已恢復連線，正在同步棋局…', 'ok');
           if (isHost) {
             try { conn.send(self.buildSyncState()); } catch (e) {}
           } else {
             try { conn.send({ type: 'syncReq', ply: G.history.length }); } catch (e) {}
           }
+          updateClock();
+          refresh();
           return;
         }
         G.hostStartsFirst = true;
@@ -3983,9 +4057,16 @@ footer {
         self.stopHeartbeat();
         self.incomingQueue = [];
         G.outgoingReq = null;
+        hideReqBanner();
         clearRemoteTimeout();
+        updateClock();
         if (!self.intentionalClose && self.roomCode && G.mode === 'online') {
-          self.scheduleReconnect('連線中斷');
+          if (isHost && self.peer && !self.peer.destroyed && !self.peer.disconnected) {
+            self.setBadge('對手連線中…（維持房號等待重連）', 'wait');
+            updateStatus('對手已斷線，維持房間等待重連…', 'hint');
+          } else {
+            self.scheduleReconnect('連線中斷');
+          }
         } else {
           self.setBadge('對方已離開房間', 'err');
           updateStatus('對方已斷線。', 'over');
@@ -3996,9 +4077,18 @@ footer {
         if (self.conn !== conn) return;
         self.connected = false;
         self.stopHeartbeat();
+        self.incomingQueue = [];
+        G.outgoingReq = null;
+        hideReqBanner();
         clearRemoteTimeout();
+        updateClock();
         if (!self.intentionalClose && self.roomCode && G.mode === 'online') {
-          self.scheduleReconnect('連線錯誤');
+          if (isHost && self.peer && !self.peer.destroyed && !self.peer.disconnected) {
+            self.setBadge('對手連線中…（維持房號等待重連）', 'wait');
+            updateStatus('連線錯誤，維持房間等待重連…', 'hint');
+          } else {
+            self.scheduleReconnect('連線錯誤');
+          }
         } else {
           self.setBadge('連線發生錯誤', 'err');
         }
@@ -4028,27 +4118,41 @@ footer {
         $('roomBox').style.display = 'flex';
         if ($('mobRoomCode')) $('mobRoomCode').textContent = code;
         if (!isReconnect && $('mobRoomBar')) $('mobRoomBar').classList.add('show');
-        self.setBadge(isReconnect ? '房間已恢復，等待對手重連…' : '房間已建立，複製邀請連結傳給友人即可開戰！', 'wait');
+        if (!self.connected) {
+          self.setBadge(isReconnect ? '房間已恢復，等待對手重連…' : '房間已建立，複製邀請連結傳給友人即可開戰！', 'wait');
+        }
         if (!isReconnect) closeMobDrawers();
       });
 
       peer.on('connection', function (conn) {
         if (self.peer !== peer) return;
-        if (self.connected) { conn.close(); return; }
+        if (self.connected && !self.opponentOfflineShown) { conn.close(); return; }
         self.bindConn(conn, true);
       });
 
       peer.on('disconnected', function () {
         if (self.peer !== peer) return;
+        if (self.connected) {
+          try { peer.reconnect(); } catch (e) {}
+          return;
+        }
         self.scheduleReconnect('信令伺服器斷開');
       });
 
       peer.on('error', function (err) {
         if (self.peer !== peer) return;
         var msg = '建立失敗：' + (err.type || '網路錯誤');
-        if (isReconnect && err.type !== 'unavailable-id') {
-          self.scheduleReconnect(err.type || '網路錯誤');
-          return;
+        if (!self.intentionalClose && (isReconnect || self.hadActiveGame)) {
+          if (err.type === 'unavailable-id') {
+            if (self.unavailableIdRetries < 5) {
+              self.unavailableIdRetries++;
+              self.scheduleReconnect('房號釋放中，重試');
+              return;
+            }
+          } else {
+            self.scheduleReconnect(err.type || '網路錯誤');
+            return;
+          }
         }
         self.setBadge(msg, 'err');
         updateStatus(msg, 'check');
@@ -4086,12 +4190,17 @@ footer {
 
       peer.on('open', function () {
         if (self.peer !== peer) return;
+        if (self.connected || self.conn) return;
         var conn = peer.connect(ROOM_PREFIX + code, { reliable: true });
         self.bindConn(conn, false);
       });
 
       peer.on('disconnected', function () {
         if (self.peer !== peer) return;
+        if (self.connected) {
+          try { peer.reconnect(); } catch (e) {}
+          return;
+        }
         self.scheduleReconnect('信令伺服器斷開');
       });
 
@@ -4885,7 +4994,7 @@ footer {
     }
   }
 
-  function updateClock() {
+  function renderClockDOM() {
     var tc = getTC();
     var isCountdown = tc.baseMs > 0;
     var rStr = fmtTime(G.clock[1], isCountdown);
@@ -4915,6 +5024,10 @@ footer {
       $('mobClockBlackBox').classList.toggle('active', bActive);
       $('mobClockBlackBox').classList.toggle('low', bLow);
     }
+  }
+
+  function updateClock() {
+    renderClockDOM();
     if (G._ensureClock) G._ensureClock();
   }
 
@@ -5003,8 +5116,12 @@ footer {
   // ---------- 对局流程 ----------
   function newGame(customInit) {
     clearRemoteTimeout();
+    G.sessionId++;
+    G.roundId++;
+    G.stateVersion = 0;
     G.outgoingReq = null;
     G.pendingUndoPly = -1;
+    hideReqBanner();
     G.banqiAssigned = false;
     G.banqiTurnPlayer = 1;
     G.chainSq = -1;
@@ -5042,7 +5159,7 @@ footer {
     G.over = false;
     var baseMs = getTC().baseMs;
     G.clock = { 1: baseMs, '-1': baseMs };
-    G.lastTick = nowMs();
+    G._resetClockTick();
     var initKey = posKey();
     G.positions[initKey] = 1;
     G.posFirstPly[initKey] = 0;
@@ -5055,6 +5172,8 @@ footer {
 
   function endGame(title, text, humanWon) {
     clearRemoteTimeout();
+    G.outgoingReq = null;
+    hideReqBanner();
     G.over = true;
     G.busy = false;
     G.selected = -1;
@@ -5084,17 +5203,18 @@ footer {
     var cap = G.board[to];
     var text = wasHidden
       ? ('揭【' + X.GLYPH[X.typeOf(piece)][piece > 0 ? 0 : 1] + '】')
-      : X.moveToChinese(G.board, from, to);
+      : X.moveToChinese(G.board, from, to, isJieqi() ? G.hidden : null);
 
     G.board[to] = piece;
     G.board[from] = 0;
     if (isJieqi()) { G.hidden[from] = 0; G.hidden[to] = 0; }
     if (cap !== 0) G.captured[String(X.sideOf(cap))].push({ piece: cap, capHidden: !!(isJieqi() && capWasHidden), capturer: mover });
     G.history.push({ from: from, to: to, captured: cap, side: mover, text: text, wasHidden: wasHidden, capWasHidden: capWasHidden });
+    G.stateVersion++;
     G.selected = -1;
     G.targets = [];
     G.side = -G.side;
-    G.lastTick = nowMs();
+    G._resetClockTick();
     G.busy = true;
     updateClock();
     refresh();
@@ -5265,10 +5385,11 @@ footer {
     hideOverlay();
     refresh();
     updateStatus('已悔棋。', '');
+    if (G.mode === 'ai' && !G.over && G.side !== G.humanSide) scheduleAI();
   }
 
   function hint() {
-    if (G.busy || G.over) return;
+    if (G.busy || G.over || G.mode === 'online' || isSpecialVariant() || G.editingEndgame) return;
     G.busy = true;
     updateStatus('正在為你分析…', 'thinking');
     $('thinking').classList.add('on');
@@ -5289,6 +5410,10 @@ footer {
   function onPick(sq) {
     if (isBanqiMode()) { onBanqiPick(sq); return; }
     if (G.over || G.busy) return;
+    if (G.outgoingReq === 'undo') {
+      updateStatus('等待對方回應悔棋請求，暫時無法落子。', 'hint');
+      return;
+    }
     if (G.mode === 'ai' && G.side !== G.humanSide) return;
     if (G.mode === 'online' && (!Net.connected || G.side !== G.mySide)) {
       updateStatus(Net.connected ? '請等待對方走棋…' : '請先建立或加入房間才能開始對戰。', '');
@@ -5358,10 +5483,10 @@ footer {
     renderer.start();
 
     var cv = renderer.canvas;
-    var lastPointerAt = 0;
+    var hasPointer = ('PointerEvent' in global);
     cv.addEventListener('pointerdown', function (e) {
+      if (e.isPrimary === false) return;
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
-      lastPointerAt = Date.now();
       Sound.init();
       var pt = canvasPoint(e);
       var sq = renderer.hitTest(pt.x, pt.y);
@@ -5373,27 +5498,29 @@ footer {
       }
       if (e.pointerType !== 'mouse' || e.button === 0) onPick(sq);
     });
-    cv.addEventListener('touchstart', function (e) {
-      if (e.touches && e.touches.length === 1) e.preventDefault();
-    }, { passive: false });
-    cv.addEventListener('touchend', function (e) {
-      if (Date.now() - lastPointerAt < 350) return;
-      if (!e.changedTouches || e.changedTouches.length !== 1) return;
-      e.preventDefault();
-      Sound.init();
-      var pt = canvasPoint(e);
-      var sq = renderer.hitTest(pt.x, pt.y);
-      if (sq < 0) return;
-      if (G.editingEndgame) {
-        EG.onBoardClick(sq, false);
-        return;
-      }
-      onPick(sq);
-    }, { passive: false });
+    if (!hasPointer) {
+      cv.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length === 1) e.preventDefault();
+      }, { passive: false });
+      cv.addEventListener('touchend', function (e) {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        e.preventDefault();
+        Sound.init();
+        var pt = canvasPoint(e);
+        var sq = renderer.hitTest(pt.x, pt.y);
+        if (sq < 0) return;
+        if (G.editingEndgame) {
+          EG.onBoardClick(sq, false);
+          return;
+        }
+        onPick(sq);
+      }, { passive: false });
+    }
     cv.addEventListener('contextmenu', function (e) {
       if (G.editingEndgame) e.preventDefault();
     });
     cv.addEventListener('pointermove', function (e) {
+      if (e.isPrimary === false) return;
       if (e.pointerType === 'touch') return;
       var pt = canvasPoint(e);
       var h = renderer.hitTest(pt.x, pt.y);
@@ -5630,7 +5757,7 @@ footer {
       });
     }
     function allowOnlineSettingChange() {
-      if (G.mode === 'online' && Net.connected) {
+      if (G.mode === 'online' && (Net.connected || !!Net.reconnectTimer || (Net.hadActiveGame && !G.over))) {
         updateStatus('連線對戰中無法切換設定，請先中斷連線或由房主重開。', 'hint');
         return false;
       }
@@ -5792,32 +5919,51 @@ footer {
     document.addEventListener('keydown', function (e) {
       if (e.target.tagName === 'INPUT') return;
       if (e.key === 'u' || (e.ctrlKey && e.key === 'z')) { e.preventDefault(); undo(); }
-      if (e.key === 'n') triggerNewOrRematch();
+      if (e.key === 'n' && !G.editingEndgame) triggerNewOrRematch();
       if (e.key === 'h') hint();
-      if (e.key === 'Escape') { closeMobDrawers(); setMobMoreOpen(false); G.selected = -1; G.targets = []; refresh(); }
+      if (e.key === 'Escape') {
+        closeMobDrawers();
+        setMobMoreOpen(false);
+        if (G.chainSq < 0) {
+          G.selected = -1;
+          G.targets = [];
+        }
+        refresh();
+      }
     });
 
-    global.addEventListener('resize', function () { fitBoard(); });
+    var fitRaf = null;
+    function scheduleFitBoard() {
+      if (fitRaf !== null) return;
+      if (typeof global.requestAnimationFrame === 'function') {
+        fitRaf = global.requestAnimationFrame(function () {
+          fitRaf = null;
+          fitBoard();
+        });
+      } else {
+        fitBoard();
+      }
+    }
+    global.addEventListener('resize', scheduleFitBoard);
     global.addEventListener('orientationchange', function () {
-      setTimeout(fitBoard, 80);
-      setTimeout(fitBoard, 240);
+      setTimeout(scheduleFitBoard, 80);
+      setTimeout(scheduleFitBoard, 240);
     });
     if (global.visualViewport) {
-      global.visualViewport.addEventListener('resize', function () { fitBoard(); });
+      global.visualViewport.addEventListener('resize', scheduleFitBoard);
     }
     if (typeof global.ResizeObserver !== 'undefined') {
-      new global.ResizeObserver(function () { fitBoard(); }).observe(boardWrap);
+      new global.ResizeObserver(scheduleFitBoard).observe(boardWrap);
     }
 
     // 西洋棋計時器（requestAnimationFrame + 單調／實際時間戳差值，修正背景分頁漂移；無限計時或非進行中自動停轉 rAF）
     var lastClockDomAt = 0;
-    var lastWallTick = Date.now();
     var clockRaf = null;
     function isClockTickable() {
       return !G.over && !G.busy && !G.editingEndgame && (G.mode !== 'online' || Net.connected) && G.history.length > 0;
     }
     function isClockRafNeeded() {
-      return isClockTickable() && getTC().baseMs > 0;
+      return isClockTickable() && getTC().baseMs > 0 && G.clock[String(G.side)] > 0 && !G.remoteTimeoutTimer;
     }
     function stopClockLoop() {
       if (clockRaf !== null && typeof global.cancelAnimationFrame === 'function') {
@@ -5828,59 +5974,53 @@ footer {
     function startClockLoop() {
       if (typeof global.requestAnimationFrame !== 'function') return;
       if (clockRaf !== null || !isClockRafNeeded()) return;
-      G.lastTick = nowMs();
-      lastWallTick = Date.now();
+      G._resetClockTick();
       clockRaf = global.requestAnimationFrame(clockLoop);
     }
     function tickClock(forceDom) {
+      var tc = getTC();
+      if (tc.baseMs <= 0) {
+        stopClockLoop();
+        return;
+      }
       var now = nowMs();
       var wallNow = Date.now();
       var perfDt = Math.max(0, now - (G.lastTick || now));
-      var wallDt = Math.max(0, wallNow - lastWallTick);
+      var wallDt = Math.max(0, wallNow - (G.lastWallTick || wallNow));
       G.lastTick = now;
-      lastWallTick = wallNow;
+      G.lastWallTick = wallNow;
       var dt = Math.max(perfDt, wallDt);
       if (!isClockTickable()) {
         if (clockRaf !== null) stopClockLoop();
         return;
       }
 
-      var tc = getTC();
       var k = String(G.side);
       var shouldRender = !!forceDom || (wallNow - lastClockDomAt >= 90);
-      if (tc.baseMs > 0) {
-        G.clock[k] = Math.max(0, G.clock[k] - dt);
-        if (shouldRender || G.clock[k] <= 0) {
-          lastClockDomAt = wallNow;
-          updateClock();
-        }
-        if (G.clock[k] <= 0) {
-          var loser = G.side;
-          var winner = -loser;
-          if (G.mode === 'online') {
-            if (loser === G.mySide) {
-              clearRemoteTimeout();
-              Net.sendTimeout(loser);
-              endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', false);
-            } else if (!G.remoteTimeoutTimer) {
-              G.remoteTimeoutTimer = setTimeout(function () {
-                G.remoteTimeoutTimer = null;
-                if (!G.over && G.mode === 'online' && Net.connected && G.side === loser && G.clock[String(loser)] <= 0) {
-                  endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', true);
-                }
-              }, 1500);
-            }
-          } else {
-            var humanWon = G.mode === 'ai' ? winner === G.humanSide : null;
-            endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', humanWon);
+      G.clock[k] = Math.max(0, G.clock[k] - dt);
+      if (shouldRender || G.clock[k] <= 0) {
+        lastClockDomAt = wallNow;
+        renderClockDOM();
+      }
+      if (G.clock[k] <= 0) {
+        var loser = G.side;
+        var winner = -loser;
+        if (G.mode === 'online') {
+          if (loser === G.mySide) {
+            clearRemoteTimeout();
+            Net.sendTimeout(loser);
+            endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', false);
+          } else if (!G.remoteTimeoutTimer) {
+            G.remoteTimeoutTimer = setTimeout(function () {
+              G.remoteTimeoutTimer = null;
+              if (!G.over && G.mode === 'online' && Net.connected && G.side === loser && G.clock[String(loser)] <= 0) {
+                endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', true);
+              }
+            }, 1500);
           }
-          stopClockLoop();
-        }
-      } else {
-        G.clock[k] += dt;
-        if (shouldRender) {
-          lastClockDomAt = wallNow;
-          updateClock();
+        } else {
+          var humanWon = G.mode === 'ai' ? winner === G.humanSide : null;
+          endGame(sideName(winner) + '勝', sideName(loser) + '超時，' + sideName(winner) + '獲勝！', humanWon);
         }
         stopClockLoop();
       }
