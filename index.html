@@ -128,6 +128,7 @@ header {
 .header-mob-controls,
 .mob-clockbar,
 .mob-actions,
+.mob-more,
 .mob-room-bar,
 .mob-drawer-head,
 .drawer-backdrop {
@@ -151,6 +152,7 @@ header {
 }
 
 #boardWrap {
+  position: relative;
   width: 100%;
   height: min(74dvh, 640px);
   min-height: 340px;
@@ -683,7 +685,7 @@ header {
 #btnEndChain {
   display: none;
   position: absolute;
-  bottom: 56px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   width: auto;
@@ -1334,10 +1336,11 @@ footer {
   #turnText { font-size: 12.5px; }
   .status { font-size: 12px; }
 
-  /* 棋盤正下方單排快捷操作列（觸控高度 >= 42px） */
+  /* 棋盤正下方單排 5 鍵快捷操作列 + 更多選單（觸控高度 >= 42px） */
   .mob-actions {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 5px;
     width: 100%;
     max-width: 560px;
@@ -1354,21 +1357,44 @@ footer {
   }
   .mob-actions .btn:hover:not(:disabled) { transform: none; }
   .mob-actions .btn.danger.confirming { font-size: 11px; }
+  .mob-more {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    min-width: 168px;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-float);
+    z-index: 32;
+  }
+  .mob-more.open {
+    display: grid;
+    animation: fade 0.14s ease;
+  }
+  .mob-more .btn {
+    min-height: 40px;
+    padding: 4px 10px;
+  }
 
-  /* 浮動條位置：不遮擋棋子底線且不觸發 resize 閃爍 */
+  /* 浮動條位置：相對於 #boardWrap 定位，不遮擋棋子底線且不觸發 resize 閃爍 */
   #btnEndChain {
-    bottom: 90px;
+    bottom: 8px;
     min-width: 0;
-    width: min(calc(100% - 16px), 310px);
+    width: min(calc(100% - 16px), 300px);
     padding: 8px 12px;
     font-size: 12.5px;
   }
   body.eg-editing #btnEndChain {
-    bottom: 42px;
+    bottom: 8px;
   }
   #reqBanner {
-    position: fixed;
-    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
+    position: absolute;
+    top: 8px;
     left: 8px;
     right: 8px;
     transform: none;
@@ -1572,8 +1598,20 @@ footer {
     margin-top: 1px;
   }
   body.eg-editing .eg-action-row .btn {
-    padding: 8px 6px;
+    padding: 7px 6px;
     font-size: 12.5px;
+  }
+  body.eg-editing .eg-fen-row {
+    gap: 4px;
+    margin-top: 2px;
+  }
+  body.eg-editing .eg-fen-input {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  body.eg-editing .eg-fen-row .btn {
+    padding: 4px 7px !important;
+    font-size: 11px !important;
   }
 }
 
@@ -1600,13 +1638,13 @@ footer {
     font-size: 11.5px;
   }
   #btnEndChain {
-    bottom: 86px;
-    width: min(calc(100% - 12px), 290px);
+    bottom: 6px;
+    width: min(calc(100% - 12px), 280px);
     padding: 7px 10px;
     font-size: 12px;
   }
   #reqBanner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+    top: 6px;
     left: 6px;
     right: 6px;
     padding: 7px 9px;
@@ -1807,9 +1845,11 @@ footer {
         <span class="mob-tc-tag" id="mobTcTag">10+5</span>
         <div class="mob-clock black" id="mobClockBlackBox"><span><i></i>黑方</span><b id="mobTimeBlack">10:00</b></div>
       </div>
-      <div id="boardWrap"><canvas id="board"></canvas></div>
-      <div id="reqBanner"><span class="req-msg" id="reqMsg">對方請求悔棋</span><div class="req-btns"><button id="btnReqYes">同意</button><button id="btnReqNo">拒絕</button></div></div>
-      <button id="btnEndChain">結束連吃（換對方回合）</button>
+      <div id="boardWrap">
+        <canvas id="board"></canvas>
+        <div id="reqBanner"><span class="req-msg" id="reqMsg">對方請求悔棋</span><div class="req-btns"><button id="btnReqYes">同意</button><button id="btnReqNo">拒絕</button></div></div>
+        <button id="btnEndChain">結束連吃（換對方回合）</button>
+      </div>
       <div class="statusbar">
         <span class="turn-dot red" id="turnDot"></span>
         <span id="turnText">紅方走棋</span>
@@ -1817,12 +1857,15 @@ footer {
         <span class="dots" id="thinking"><i></i><i></i><i></i></span>
       </div>
       <div class="mob-actions" id="mobActions">
-        <button type="button" class="btn primary" id="mBtnNew">新局</button>
-        <button type="button" class="btn" id="mBtnUndo">悔棋</button>
-        <button type="button" class="btn" id="mBtnHint">提示</button>
-        <button type="button" class="btn" id="mBtnFlip">翻轉</button>
-        <button type="button" class="btn" id="mBtnDraw">提和</button>
-        <button type="button" class="btn danger" id="mBtnResign">認輸</button>
+        <button type="button" class="btn primary" id="mBtnNew" data-action="new">新局</button>
+        <button type="button" class="btn" id="mBtnUndo" data-action="undo">悔棋</button>
+        <button type="button" class="btn" id="mBtnFlip" data-action="flip">翻轉</button>
+        <button type="button" class="btn" id="mBtnDraw" data-action="draw">提和</button>
+        <button type="button" class="btn" id="mBtnMore" data-action="more" aria-expanded="false" aria-controls="mobMoreMenu">更多 ⋯</button>
+        <div class="mob-more" id="mobMoreMenu" role="menu">
+          <button type="button" class="btn" id="mBtnHint" data-action="hint">提示</button>
+          <button type="button" class="btn danger" id="mBtnResign" data-action="resign">認輸</button>
+        </div>
       </div>
     </div>
 
@@ -2718,15 +2761,32 @@ footer {
     this._bg = null;
 
     var self = this;
+    this._dirty = true;
+    this._raf = null;
+    this._lastM = MARGIN_RATIO;
     this._loop = function () {
-      self.pulse += 0.05;
-      self.draw();
-      self._raf = global.requestAnimationFrame(self._loop);
+      self._raf = null;
+      var keepAnimating = !!(self.anim || self.selected >= 0 || self.checkSq >= 0);
+      if (keepAnimating) self.pulse += 0.05;
+      if (self._dirty || keepAnimating) {
+        self._dirty = false;
+        self.draw();
+      }
+      if (self.anim || self.selected >= 0 || self.checkSq >= 0) {
+        self._raf = global.requestAnimationFrame(self._loop);
+      }
     };
   }
 
-  BoardRenderer.prototype.start = function () {
+  BoardRenderer.prototype.needsLoop = function () {
+    return !!(this.anim || this.selected >= 0 || this.checkSq >= 0);
+  };
+  BoardRenderer.prototype.requestDraw = function () {
+    this._dirty = true;
     if (!this._raf) this._raf = global.requestAnimationFrame(this._loop);
+  };
+  BoardRenderer.prototype.start = function () {
+    this.requestDraw();
   };
   BoardRenderer.prototype.stop = function () {
     if (this._raf) { global.cancelAnimationFrame(this._raf); this._raf = null; }
@@ -2735,6 +2795,7 @@ footer {
   /** 根据容器尺寸重算棋盘布局 */
   BoardRenderer.prototype.resize = function (cssW, cssH) {
     var cell, w, h, ox, oy;
+    var m = cssW < 520 ? 0.62 : MARGIN_RATIO;
     if (this.isBanqi) {
       cell = Math.min(cssW / 9.0, cssH / 5.0);
       cell = Math.max(30, Math.min(82, Math.floor(cell)));
@@ -2743,7 +2804,6 @@ footer {
       w = Math.round(cell * 8 + ox * 2);
       h = Math.round(cell * 4 + oy * 2);
     } else {
-      var m = MARGIN_RATIO;
       cell = Math.min(cssW / (COLS - 1 + 2 * m), cssH / (ROWS - 1 + 2 * m));
       cell = Math.max(24, Math.floor(cell));
       ox = Math.round(m * cell);
@@ -2752,12 +2812,13 @@ footer {
       h = Math.round((ROWS - 1 + 2 * m) * cell);
     }
     var dpr = global.devicePixelRatio || 1;
-    if (this.width === w && this.height === h && this.dpr === dpr && this._lastBanqi === this.isBanqi && this._bg) {
+    if (this.width === w && this.height === h && this.dpr === dpr && this._lastBanqi === this.isBanqi && this._lastM === m && this._bg) {
       return;
     }
     this.cell = cell;
     this.dpr = dpr;
     this._lastBanqi = this.isBanqi;
+    this._lastM = m;
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
     this.canvas.width = Math.round(w * dpr);
@@ -2769,6 +2830,7 @@ footer {
     this.height = h;
     this._bg = null;
     this.draw();
+    if (this.needsLoop() && !this._raf) this._raf = global.requestAnimationFrame(this._loop);
   };
 
   /** 棋盘坐标 -> 画布像素（考虑翻转） */
@@ -2954,11 +3016,12 @@ footer {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     var cn = ['九', '八', '七', '六', '五', '四', '三', '二', '一'];
+    var lblOff = Math.min(cell * 0.72, oy * 0.72);
     for (var k = 0; k < 9; k++) {
       var lbl = this.flipped ? String(9 - k) : cn[k];
       var top = this.flipped ? cn[8 - k] : String(k + 1);
-      g.fillText(lbl, ox + k * cell, oy + 9 * cell + cell * 0.72);
-      g.fillText(top, ox + k * cell, oy - cell * 0.72);
+      g.fillText(lbl, ox + k * cell, oy + 9 * cell + lblOff);
+      g.fillText(top, ox + k * cell, oy - lblOff);
     }
     g.restore();
 
@@ -3217,11 +3280,13 @@ footer {
 
   BoardRenderer.prototype.animateMove = function (from, to, piece, dur, wasHidden) {
     this.anim = { from: from, to: to, piece: piece, t0: Date.now(), dur: dur || 220, wasHidden: !!wasHidden };
+    this.requestDraw();
   };
 
   BoardRenderer.prototype.setFlipped = function (f) {
     this.flipped = !!f;
     this._bg = null;
+    this.requestDraw();
   };
 
   global.BoardRenderer = BoardRenderer;
@@ -4595,6 +4660,7 @@ footer {
     if ($('mBtnDraw')) $('mBtnDraw').disabled = drawDis;
     if ($('mBtnResign')) $('mBtnResign').disabled = resignDis;
     if ($('mBtnFlip')) $('mBtnFlip').classList.toggle('active', renderer.flipped);
+    renderer.requestDraw();
   }
 
   // ---------- 对局流程 ----------
@@ -4943,6 +5009,7 @@ footer {
   function fitBoard() {
     var w = boardWrap.clientWidth;
     var h = boardWrap.clientHeight;
+    if (w < 40 || h < 40) return;
     renderer.resize(w, h);
   }
 
@@ -4954,32 +5021,38 @@ footer {
     renderer.start();
 
     var cv = renderer.canvas;
-    cv.addEventListener('mousedown', function (e) {
+    cv.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       Sound.init();
       var pt = canvasPoint(e);
       var sq = renderer.hitTest(pt.x, pt.y);
       if (sq < 0) return;
+      if (e.pointerType !== 'mouse') e.preventDefault();
       if (G.editingEndgame) {
         EG.onBoardClick(sq, e.button === 2);
         return;
       }
-      if (e.button === 0) onPick(sq);
+      if (e.pointerType !== 'mouse' || e.button === 0) onPick(sq);
     });
     cv.addEventListener('contextmenu', function (e) {
       if (G.editingEndgame) e.preventDefault();
     });
-    cv.addEventListener('mousemove', function (e) {
+    cv.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch') return;
       var pt = canvasPoint(e);
-      renderer.hover = renderer.hitTest(pt.x, pt.y);
+      var h = renderer.hitTest(pt.x, pt.y);
+      if (renderer.hover !== h) {
+        renderer.hover = h;
+        renderer.requestDraw();
+      }
       cv.style.cursor = renderer.hover >= 0 && G.board[renderer.hover] !== 0 ? 'pointer' : 'default';
     });
-    cv.addEventListener('mouseleave', function () { renderer.hover = -1; });
-    cv.addEventListener('touchstart', function (e) {
-      Sound.init();
-      var pt = canvasPoint(e);
-      var sq = renderer.hitTest(pt.x, pt.y);
-      if (sq >= 0) { e.preventDefault(); if (G.editingEndgame) EG.onBoardClick(sq, false); else onPick(sq); }
-    }, { passive: false });
+    cv.addEventListener('pointerleave', function () {
+      if (renderer.hover !== -1) {
+        renderer.hover = -1;
+        renderer.requestDraw();
+      }
+    });
 
     function triggerNewOrRematch() {
       if (G.mode === 'online' && Net.connected) {
@@ -5106,12 +5179,43 @@ footer {
     }
     $('btnFlip').addEventListener('click', toggleFlip);
     $('btnSound').addEventListener('click', toggleSound);
-    if ($('mBtnNew')) $('mBtnNew').addEventListener('click', triggerNewOrRematch);
-    if ($('mBtnUndo')) $('mBtnUndo').addEventListener('click', undo);
-    if ($('mBtnHint')) $('mBtnHint').addEventListener('click', hint);
-    if ($('mBtnFlip')) $('mBtnFlip').addEventListener('click', toggleFlip);
-    if ($('mBtnDraw')) $('mBtnDraw').addEventListener('click', triggerDraw);
-    if ($('mBtnResign')) $('mBtnResign').addEventListener('click', triggerResign);
+    var mobActionsEl = $('mobActions');
+    var mobMoreMenuEl = $('mobMoreMenu');
+    var mBtnMoreEl = $('mBtnMore');
+    function setMobMoreOpen(open) {
+      if (!mobMoreMenuEl) return;
+      mobMoreMenuEl.classList.toggle('open', !!open);
+      if (mBtnMoreEl) {
+        mBtnMoreEl.classList.toggle('active', !!open);
+        mBtnMoreEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+    }
+    if (mobActionsEl) {
+      mobActionsEl.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-action]');
+        if (!btn || btn.disabled) return;
+        var act = btn.dataset.action;
+        if (act === 'more') {
+          setMobMoreOpen(!(mobMoreMenuEl && mobMoreMenuEl.classList.contains('open')));
+          return;
+        }
+        if (act === 'new') { setMobMoreOpen(false); triggerNewOrRematch(); }
+        else if (act === 'undo') { setMobMoreOpen(false); undo(); }
+        else if (act === 'flip') { setMobMoreOpen(false); toggleFlip(); }
+        else if (act === 'draw') { setMobMoreOpen(false); triggerDraw(); }
+        else if (act === 'hint') { setMobMoreOpen(false); hint(); }
+        else if (act === 'resign') {
+          var wasConfirming = $('btnResign') && $('btnResign').classList.contains('confirming');
+          triggerResign();
+          if (wasConfirming) setMobMoreOpen(false);
+        }
+      });
+      document.addEventListener('pointerdown', function (e) {
+        if (mobMoreMenuEl && mobMoreMenuEl.classList.contains('open') && !mobActionsEl.contains(e.target)) {
+          setMobMoreOpen(false);
+        }
+      });
+    }
     if ($('btnMobSound')) $('btnMobSound').addEventListener('click', toggleSound);
     if ($('btnMobSettings')) $('btnMobSettings').addEventListener('click', function () { toggleMobDrawer('settings'); });
     if ($('btnMobMoves')) $('btnMobMoves').addEventListener('click', function () { toggleMobDrawer('moves'); });
@@ -5317,7 +5421,7 @@ footer {
       if (e.key === 'u' || (e.ctrlKey && e.key === 'z')) { e.preventDefault(); undo(); }
       if (e.key === 'n') triggerNewOrRematch();
       if (e.key === 'h') hint();
-      if (e.key === 'Escape') { closeMobDrawers(); G.selected = -1; G.targets = []; refresh(); }
+      if (e.key === 'Escape') { closeMobDrawers(); setMobMoreOpen(false); G.selected = -1; G.targets = []; refresh(); }
     });
 
     global.addEventListener('resize', function () { fitBoard(); });
